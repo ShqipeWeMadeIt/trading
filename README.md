@@ -11,11 +11,16 @@ python -m trading_lab data/synthetic_fixture.csv --source synthetic --range-end 
 
 The fixture contains invented prices used only to exercise the simulation. Its output is NOT market evidence. To use historical data, supply a normalized UTC OHLC CSV; see [data contract](docs/DATA.md). The CLI prints JSON with input hash, configuration, trades and results. Write reports locally, not to the public repository if they contain restricted data.
 
+## Historical data
+
+The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and produces midpoint bars and a provenance/coverage manifest. See the [acquisition instructions and sample validation](docs/DATA.md). No market data files are committed.
+
 ## Track
 
 - [x] Establish research and simulator safety rules.
 - [x] Implement and test a deterministic baseline with synthetic fixtures.
-- [ ] Acquire authorized historical XAUUSD data and document provenance.
+- [x] Implement historical XAUUSD acquisition and validation; verify one real training-month archive.
+- [ ] Confirm usage terms and assemble a multi-year, independently checked dataset.
 - [ ] Model bid/ask tick execution, broker contract units, spreads, commissions, margin and financing.
 - [ ] Define preregistered walk-forward splits and compare alternative approaches against benchmarks.
 - [ ] Validate an independently implemented MQL5 EA in Strategy Tester and a demo account.
