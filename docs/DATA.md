@@ -31,7 +31,7 @@ A January 2016 archive was retrieved through the official form and ingested for 
 - Raw rows: 1,952,567; 16,380 outside the UTC interval; 1,936,187 retained ticks; 1,831 midpoint bars.
 - 20 of 21 weekdays meet the default-session bar-presence check; January 1 is absent. This is not a verified broker holiday calendar or completeness claim.
 - 198 inter-tick gaps exceed 60 seconds, including closures. Review gaps against an independent source and trading calendar before performance analysis.
-- No strategy was evaluated on this sample. No source prices or vendor market-data files are published.
+- The sample was subsequently used for an engineering smoke test of the tick simulator, not for strategy selection or performance evaluation. No source prices or vendor market-data files are published.
 
 ### Additional sources to evaluate
 
