@@ -27,6 +27,12 @@ def sha256(path: Path) -> str:
         return hashlib.file_digest(f, 'sha256').hexdigest()
 
 
+def tick_csv_sha256(path: Path) -> str:
+    """Hash decoded normalized CSV bytes regardless of gzip compression settings."""
+    with gzip.open(path, 'rb') as f:
+        return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
 @contextmanager
 def raw_text(path: Path):
     if path.suffix.lower() == '.zip':
@@ -82,7 +88,9 @@ def dates(start: date, end: date):
 
 def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
            rights_note: str, start: date, end: date, symbol: str = 'XAUUSD',
-           expected_sha256: dict[Path, str] | None = None) -> dict:
+           expected_sha256: dict[Path, str] | None = None, gzip_level: int = 9) -> dict:
+    if type(gzip_level) is not int or not 1 <= gzip_level <= 9:
+        raise ValueError('gzip compression level must be an integer from 1 to 9')
     if not paths or start >= end or not source.strip() or not rights_note.strip() or not symbol.strip():
         raise ValueError('provide inputs, source, rights note, symbol and positive date interval')
     if out.exists():
@@ -103,7 +111,7 @@ def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
         work = Path(temp) / 'dataset'
         work.mkdir()
         tick_path = work / 'ticks.csv.gz'
-        with tick_path.open('wb') as compressed_file, gzip.GzipFile(filename='', mode='wb', fileobj=compressed_file, mtime=0) as compressed, io.TextIOWrapper(compressed, encoding='utf-8', newline='') as f:
+        with tick_path.open('wb') as compressed_file, gzip.GzipFile(filename='', mode='wb', fileobj=compressed_file, mtime=0, compresslevel=gzip_level) as compressed, io.TextIOWrapper(compressed, encoding='utf-8', newline='') as f:
             tick_writer = csv.writer(f, lineterminator='\n')
             tick_writer.writerow(['timestamp', 'bid', 'ask'])
             for path in paths:
@@ -182,7 +190,7 @@ def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
             'schema_version': 1, 'source': source, 'source_format': source_format, 'rights_note': rights_note,
             'symbol': symbol, 'quote_price_type': 'bid/ask ticks; arithmetic midpoint OHLC',
             'raw_timezone': 'UTC-05:00 fixed (no daylight saving)' if source_format == 'histdata-tick' else 'UTC',
-            'output_timezone': 'UTC', 'start_inclusive': start.isoformat(), 'end_exclusive': end.isoformat(),
+            'output_timezone': 'UTC', 'gzip_compression_level': gzip_level, 'start_inclusive': start.isoformat(), 'end_exclusive': end.isoformat(),
             'first_tick': first_included.isoformat(), 'last_tick': last_included.isoformat(),
             'inputs': files, 'tick_count': count, 'outside_interval_ticks': outside,
             'consecutive_exact_duplicates_removed': duplicates, 'bar_count': len(buckets),
@@ -191,6 +199,7 @@ def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
             'coverage_by_year': coverage, 'absent_weekdays': missing_weekdays,
             'incomplete_default_utc_sessions': incomplete,
             'coverage_note': 'Weekdays are not a broker trading calendar. Holidays, outages and sparse ticks require review. One quote in a bar does not prove complete coverage.',
+            'normalized_tick_csv_sha256': tick_csv_sha256(tick_path),
             'outputs': {'ticks.csv.gz': sha256(tick_path), 'mid_m15.csv': sha256(bars_path)},
         }
         (work / 'manifest.json').write_text(json.dumps(result, indent=2, allow_nan=False) + '\n', encoding='utf-8')
@@ -210,8 +219,9 @@ def main():
     p.add_argument('--end', type=date.fromisoformat, required=True, help='Exclusive UTC date')
     p.add_argument('--out', type=Path, required=True)
     p.add_argument('--symbol', default='XAUUSD')
+    p.add_argument('--gzip-level', type=int, default=9)
     a = p.parse_args()
-    result = ingest(a.inputs, a.out, source_format=a.format, source=a.source, rights_note=a.rights_note, start=a.start, end=a.end, symbol=a.symbol)
+    result = ingest(a.inputs, a.out, source_format=a.format, source=a.source, rights_note=a.rights_note, start=a.start, end=a.end, symbol=a.symbol, gzip_level=a.gzip_level)
     print(json.dumps({k: result[k] for k in ('tick_count', 'bar_count', 'coverage_by_year', 'spread_price_units', 'outputs')}, indent=2))
 
 

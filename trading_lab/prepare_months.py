@@ -121,8 +121,10 @@ def write_record(path: Path, record: dict):
 
 def prepare(raw: Path, normalized: Path, start: date, end: date, *,
             download_next: bool = False, normalize_ready: int = 0,
-            confirm_local_research: bool = False) -> dict:
+            confirm_local_research: bool = False, gzip_level: int = 3) -> dict:
     requested = list(months(start, end))
+    if type(gzip_level) is not int or not 1 <= gzip_level <= 9:
+        raise ValueError('gzip compression level must be an integer from 1 to 9')
     if not 0 <= normalize_ready <= 3:
         raise ValueError('normalize at most three UTC months per invocation')
     if (download_next or normalize_ready) and not confirm_local_research:
@@ -155,12 +157,12 @@ def prepare(raw: Path, normalized: Path, start: date, end: date, *,
             out = normalized / f'xauusd-{month:%Y-%m}'
             result = ingest(list(inputs), out, source_format='histdata-tick', source=SOURCE,
                             rights_note=RIGHTS, start=month, end=month_after(month),
-                            expected_sha256=inputs)
+                            expected_sha256=inputs, gzip_level=gzip_level)
             checked = audit(normalized, month, month_after(month))
             if not checked['all_month_files_verified']:
                 raise ValueError(f'{out.name}: post-ingestion audit failed')
             prepared.append({'month': month.isoformat()[:7], 'ticks': result['tick_count'],
-                             'bars': result['bar_count']})
+                             'bars': result['bar_count'], 'gzip_compression_level': gzip_level})
         return plan(raw, normalized, start, end) | {'downloaded_source_month': downloaded,
                                                     'prepared_months': prepared}
 
@@ -174,10 +176,11 @@ def main():
     parser.add_argument('--download-next', action='store_true', help='Request at most one missing archive from the official site')
     parser.add_argument('--normalize-ready', type=int, default=0, help='Locally prepare up to three missing UTC months')
     parser.add_argument('--confirm-local-research', action='store_true')
+    parser.add_argument('--gzip-level', type=int, default=3, help='Compression level for new outputs; level 9 reproduces older compressed bytes.')
     args = parser.parse_args()
     print(json.dumps(prepare(args.raw, args.normalized, args.start, args.end,
                              download_next=args.download_next, normalize_ready=args.normalize_ready,
-                             confirm_local_research=args.confirm_local_research), indent=2))
+                             confirm_local_research=args.confirm_local_research, gzip_level=args.gzip_level), indent=2))
 
 
 if __name__ == '__main__':
