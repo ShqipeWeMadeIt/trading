@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.ex5
+*.ex4
+/data/*
+!/data/synthetic_fixture.csv
+/reports/
+/local/
+*.log
