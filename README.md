@@ -21,6 +21,7 @@ The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and pr
 - [x] Implement and test a deterministic baseline with synthetic fixtures.
 - [x] Implement historical XAUUSD acquisition and validation; verify one real training-month archive.
 - [x] Audit the 2016–2025 monthly catalog and implement a local multi-year coverage audit.
+- [x] Implement restartable, bounded monthly acquisition and normalization with provenance checks.
 - [ ] Assemble and independently reconcile the full multi-year dataset and usage terms.
 - [x] Implement tested bid/ask tick execution, cash-backed quantity mapping, spread stress, slippage and commission.
 - [ ] Reconcile execution and model venue-specific contract constraints, margin/stop-out and financing.

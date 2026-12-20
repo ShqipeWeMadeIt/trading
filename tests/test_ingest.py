@@ -64,6 +64,17 @@ class IngestTests(unittest.TestCase):
         r = self.run_ingest('timestamp,bid,ask\n2026-07-06T07:00:00Z,100,101\n', fmt='utc-tick')
         self.assertEqual(r['tick_count'], 1)
 
+    def test_invalid_calendar_timestamp_and_expected_hash(self):
+        with self.assertRaises(ValueError):
+            self.run_ingest('20260230 020000000,100,101,0\n')
+        raw = self.root / 'mismatch.csv'
+        raw.write_text('20260706 020000000,100,101,0\n')
+        with self.assertRaises(ValueError):
+            ingest([raw], self.out, source_format='histdata-tick', source='synthetic',
+                   rights_note='invented fixture', start=date(2026, 7, 6), end=date(2026, 7, 8),
+                   expected_sha256={raw: '0' * 64})
+        self.assertFalse(self.out.exists())
+
     def test_existing_output_refused(self):
         self.out.mkdir()
         with self.assertRaises(FileExistsError):

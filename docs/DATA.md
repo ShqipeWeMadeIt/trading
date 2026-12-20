@@ -58,8 +58,45 @@ Pilot audit checkpoint (2026-12-20): three UTC monthly datasets have verified no
 
 January 1, 2016 and the incomplete January 2020 session need calendar/source reconciliation, not automatic holiday labeling. Source data, hashes of derived outputs per month, and local audit outputs remain in the ignored local folders. Two development years are sampled, not fully covered. No validation/final holdout archive was downloaded for performance analysis.
 
+### Restartable monthly preparation
+
+Use the new planner to inspect the intended development interval without downloading or changing anything:
+
+```powershell
+python -m trading_lab.prepare_months --start 2016-01-01 --end 2021-01-01
+```
+
+With local research permission confirmed, acquire **at most one** missing source archive per invocation (no paid services, automatic retries, or concurrent provider requests):
+
+```powershell
+python -m trading_lab.prepare_months --start 2016-01-01 --end 2021-01-01 --download-next --confirm-local-research
+```
+
+Prepare up to three locally available UTC months per invocation, without making network requests:
+
+```powershell
+python -m trading_lab.prepare_months --start 2016-01-01 --end 2021-01-01 --normalize-ready 3 --confirm-local-research
+```
+
+Both preceding and target source-month archives must have acquisition JSON sidecars with source URL, filename, UTC acquisition time, byte count, SHA-256 and rights note. The planner distinguishes missing source files from incomplete provenance and verified normalized outputs. It verifies source hashes and expected ZIP members before ingestion; the ingestion engine independently checks the recorded hash before reading and rehashes afterward. Existing normalized months are independently audited and skipped, never silently overwritten. A UTC-month output is published atomically only after successful ingestion. Each individual completed month is preserved if a later month fails. The preparation lock prevents concurrent mutating preparation commands in the same raw root; after interruption, review the lock and any partial files before removing a stale lock. Do not edit archive sidecars to bypass failed integrity checks. An interrupted download between ZIP publication and record publication requires a manual provenance review. There is no continuous/background download scheduler.
+
+The original January 2016 pilot predates the downloader sidecar workflow and lacks prior-month input provenance. The auditor now explicitly flags this and blocks independent-review readiness until reconciled; it will not be overwritten by this command. For HistData, the boundary check verifies that the preceding and target source archive names appear in the manifest; it is not raw content validation. A separate re-ingestion including December 2015 was performed on 2026-12-20 using the original January raw archive hash and a newly recorded December acquisition hash. The normalized tick and M15 hashes were exactly reproduced. The original January raw source URL/hash are documented in the pilot checkpoint, but its original download timestamp/sidecar was not captured; do not invent one. The original pilot folder was preserved under ignored data/reconciled/original-xauusd-2016-01; its byte-identical reconciled replacement was promoted only after the preparation batch finished and file integrity was independently rechecked. Calendar review remains outstanding. Existing month integrity is not proof of venue/calendar coverage. Keep the final test period separate from any strategy-performance program. The new timestamp parser avoids repeated strptime parsing, with equivalence checked on 10,000 real January rows and unit tests fixing timestamp semantics.
+
+### 2016 completion checkpoint (2026-12-20)
+
+The full calendar year 2016 has been downloaded and normalized to twelve UTC monthly datasets; January 2020 remains the additional development-period pilot. The live preparation command acquired June through December 2016 via bounded single-month invocations and locally normalized the remaining months in batches. March–May were acquired individually and processed by the same preparation command. December 2015 was retrieved and incorporated to reconcile the January UTC boundary without changing normalized data.
+
+| UTC period | File-integrity verified months | Retained ticks | M15 bars | Default session bar-presence (weekdays) |
+| --- | ---: | ---: | ---: | ---: |
+| 2016 | 12/12 | 27,234,216 | 23,641 | 258/261 |
+| 2020-01 | 1/1 | 4,020,833 | 2,008 | 22/23 |
+| Total | 13/120 target months | 31,255,049 | 25,649 | 280/284 |
+
+All 13 present month files passed the audit; 107 months remain missing, none of the present files were invalid, and no existing month was missing preceding-month manifest provenance. The four incomplete weekday sessions need independent calendar/gap review. The development planner identifies January 2017 as the next missing raw source month. **No performance testing is approved.** The data files, original preserved pilot, and quote-derived reports are local only; they are not stored or backed up in the public GitHub repository.
+
 ### Additional sources to evaluate
 
+- Dukascopy publishes a historical export widget for bid/ask quotes and volume: https://www.dukascopy.com/api/data/get/historical-data-export . Its public historical export page is https://www.dukascopy.com/swiss/english/marketwatch/historical/ . Treat as a candidate independent source; a single direct XAUUSD hourly sample request returned HTTP 429 on 2026-12-20, so it was stopped without retrying. No independent XAUUSD export has been acquired or reconciled yet. Verify applicable use permissions first.
 - MetaTrader 5: Market Watch → Symbols → Bars or Ticks → select XAUUSD and period → Request → Export. Use a demo environment for acquisition if needed, not live funds. Check broker-specific symbol suffixes and history availability. Official manual: https://www.metatrader5.com/en/terminal/help/trading/market_watch
 - MetaTrader Python integration: `copy_rates_range` returns OHLC, volume and spread; verify UTC and chart history limits. Reference: https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
 - MetaTrader chart data may be bid or last prices, not mid: https://www.metatrader5.com/en/terminal/help/charts_analysis/charts

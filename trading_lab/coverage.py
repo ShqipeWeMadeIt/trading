@@ -71,6 +71,7 @@ def audit(root: Path, start: date, end: date, calendar_path: Path | None = None)
             if (manifest['schema_version'] != 1 or manifest['symbol'] != 'XAUUSD' or
                 manifest['start_inclusive'] != month.isoformat() or manifest['end_exclusive'] != nxt.isoformat() or
                 manifest['output_timezone'] != 'UTC' or
+                manifest.get('source_format') not in ('utc-tick', 'histdata-tick') or
                 manifest['quote_price_type'] != 'bid/ask ticks; arithmetic midpoint OHLC' or
                 not manifest['source'].strip() or not manifest['rights_note'].strip() or
                 type(manifest['tick_count']) is not int or manifest['tick_count'] <= 0):
@@ -97,8 +98,13 @@ def audit(root: Path, start: date, end: date, calendar_path: Path | None = None)
             if manifest['tick_count'] < len(bars) or type(gap_count) is not int or gap_count < 0:
                 raise ValueError('inconsistent manifest counts')
             raw_hashes.update(item['sha256'] for item in raw_inputs)
+            boundary_verified = True
+            if manifest.get('source_format') == 'histdata-tick':
+                previous = (month - timedelta(days=1)).replace(day=1)
+                expected_names = {f'histdata-xauusd-{d:%Y-%m}.zip' for d in (previous, month)}
+                boundary_verified = expected_names.issubset({i['file'] for i in raw_inputs})
             row.update(status='verified_files', ticks=manifest['tick_count'], bars=len(bars),
-                       source=manifest['source'], manifest_sha256=sha256(folder / 'manifest.json'),
+                       source=manifest['source'], utc_boundary_provenance_verified=boundary_verified, manifest_sha256=sha256(folder / 'manifest.json'),
                        tick_sha256=digest['ticks.csv.gz'], bar_sha256=digest['mid_m15.csv'],
                        complete_expected_sessions=len(complete),
                        incomplete_expected_dates=[d.isoformat() for d in expected if d not in complete],
@@ -118,18 +124,21 @@ def audit(root: Path, start: date, end: date, calendar_path: Path | None = None)
             year[key] += row[key]
     verified = sum(r['status'] == 'verified_files' for r in results)
     complete = all(not r['incomplete_expected_dates'] for r in results)
+    boundary_unverified = [r['month'] for r in results if r['status'] == 'verified_files'
+                           and not r['utc_boundary_provenance_verified']]
     return {'start_inclusive': start.isoformat(), 'end_exclusive': end.isoformat(),
             'calendar_sha256': sha256(calendar_path) if calendar_path else None,
             'requested_months': len(requested), 'verified_months': verified,
             'missing_months': [r['month'] for r in results if r['status'] == 'missing'],
             'invalid_months': [r['month'] for r in results if r['status'] == 'invalid'],
             'unique_raw_input_hashes': len(raw_hashes),
+            'utc_boundary_provenance_unverified_months': boundary_unverified,
             'all_month_files_verified': verified == len(requested),
             'all_expected_session_bars_present': complete and verified == len(requested),
             'calendar_supplied': calendar is not None,
-            'ready_for_independent_review': complete and verified == len(requested) and calendar is not None,
+            'ready_for_independent_review': complete and verified == len(requested) and calendar is not None and not boundary_unverified,
             'performance_evaluation_approved': False,
-            'limitations': 'Integrity and bar presence only; tick counts from manifest; no independent source, licensing, calendar-authority or complete tick validation. Closed/partial dates require review. No performance approval.',
+            'limitations': 'Integrity and bar presence only; UTC boundary check is based on manifest archive filenames, not raw content; tick counts from manifest; no independent source, licensing, calendar-authority or complete tick validation. Closed/partial dates require review. No performance approval.',
             'by_year': summaries, 'months': results}
 
 
