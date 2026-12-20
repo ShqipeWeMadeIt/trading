@@ -21,6 +21,8 @@ The pilot smoke test processed all 1,936,187 ticks, matched the normalized input
 - Spread is already included in executable bid/ask; never charge it twice. A configurable spread multiplier widens the spread symmetrically around the original midpoint. Market slippage is an adverse price-unit adjustment. Commission is per lot per side, booked on entry and exit.
 - Quantity = lots × units per lot. Default quantity is one illustrative price unit (0.01 lots × 100 units/lot); P&L is in quote-currency units. Require quote-currency cash at least equal to entry notional plus both commissions before entry, for either side. This is a cash-backing research rule, not a broker margin model. It does not cap short losses, guarantee solvency, or reproduce actual contract rules.
 
+The programmatic engine accepts the original [comparison signals](SIGNAL_CONTROLS.md). Default CLI behavior remains the range breakout. Reports include signal rule, seed, attempt count and elapsed observed position exposure. Candidate controls have synthetic tests only.
+
 ## Risk reporting and outstanding work
 
 Report includes fills, net realized P&L, marked equity (hypothetical market liquidation including slippage and exit fee), maximum marked-equity and closed-balance drawdown, rejected cash-backed entries, pre-entry gaps, and unresolved positions. Cash reflects entry fees even on unresolved trades. Marked drawdown is limited to observed quotes; there may be unobserved, more adverse prices. Gaps over 60 seconds include market closures, and entirely absent dates are assessed separately by the ingestion manifest.

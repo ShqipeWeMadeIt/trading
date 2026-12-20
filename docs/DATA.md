@@ -109,6 +109,22 @@ All twelve 2017 source archives were obtained sequentially using the restartable
 
 95 target months remain missing; zero present datasets were invalid and none lacked adjacent-month manifest provenance. Development coverage is 25/60 months. Next source archive is January 2018. The seven incomplete default sessions each lacked all 33 expected 15-minute bar starts; other-venue holiday notices corroborate possible explanations in [calendar review](CALENDAR_REVIEW.md), but source/venue confirmation and the full independent calendar remain outstanding. No validation/final holdout archive has been downloaded. No strategy performance evaluation is approved or performed in this phase.
 
+### 2018 completion checkpoint (2026-12-20)
+
+All twelve 2018 archives were obtained sequentially using bounded single-month invocations and normalized in four batches. The full ten-year audit verified all present compressed tick and M15 hashes; all twelve new decoded tick CSV hashes were separately recomputed and matched their manifests.
+
+| UTC period | File-integrity verified months | Retained ticks | M15 bars | Default session bar-presence (weekdays) |
+| --- | ---: | ---: | ---: | ---: |
+| 2016 | 12/12 | 27,234,216 | 23,641 | 258/261 |
+| 2017 | 12/12 | 33,495,102 | 23,590 | 257/260 |
+| 2018 | 12/12 | 20,369,148 | 23,746 | 258/261 |
+| 2020-01 | 1/1 | 4,020,833 | 2,008 | 22/23 |
+| Total | 37/120 target months | 85,119,299 | 72,985 | 795/805 |
+
+83 target months remain missing; zero present datasets were invalid and none lacked adjacent-month manifest provenance. Development coverage is 37/60 months; January 2019 is the next missing source archive. Ten default weekday sessions lacked all 33 expected bar starts. Contemporary other-venue notices corroborate possible holiday explanations (see [calendar review](CALENDAR_REVIEW.md)), not verified classifications of this source. No validation/final holdout archive has been downloaded.
+
+**New quality concern, not a performance observation:** March 2018 has 2,834,459 retained ticks across 1,940 M15 bars (1,461.1 ticks/bar), whereas April has 1,074,294 across 1,946 bars (552.1 ticks/bar), a 62.2% reduction in observed tick density. Counts of quote gaps over 60 seconds (including closures) rose from 33 to 121. Both files passed integrity checks; April still has all default-session bar starts. May and June likewise have lower tick counts than the first quarter. Cause unknown; do not assume normal market behavior, provider feed changes or an ingestion error without evidence. Compare this discontinuity and spread/gap characteristics against independently acquired bid/ask data before strategy evaluation. Do not remove the months or change evaluation splits to improve performance. Calendar, independent data and venue execution review remain blockers. No strategy performance evaluation was performed in this phase.
+
 ### Independent source comparison (diagnostic)
 
 When an independently obtained, authorized XAUUSD bid/ask tick archive is available, normalize its UTC CSV separately with `trading_lab.ingest --format utc-tick`, an accurate provider/source identifier and documented local usage rights. Output to `data/reference/xauusd-YYYY-MM` using exactly the same inclusive start/exclusive end and UTC price convention as the primary dataset.
@@ -128,4 +144,4 @@ The diagnostic checks both monthly manifests and file hashes using the coverage 
 - MetaTrader Python integration: `copy_rates_range` returns OHLC, volume and spread; verify UTC and chart history limits. Reference: https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
 - MetaTrader chart data may be bid or last prices, not mid: https://www.metatrader5.com/en/terminal/help/charts_analysis/charts
 
-Prefer several years of lawful, timestamped gold bid/ask tick data, and verify terms before use/redistribution. A second independent source helps detect broker-specific artifacts. Only the initial pilot months have been acquired and structurally validated; full multi-year coverage is pending. Redistribution permission and multi-year completeness are not established. Do not publish broker exports or account information in this public repository.
+Prefer several years of lawful, timestamped gold bid/ask tick data, and verify terms before use/redistribution. A second independent source helps detect broker-specific artifacts. The primary data has been acquired through the checkpoints above; full ten-year coverage is pending. Redistribution permission and multi-year completeness are not established. Do not publish broker exports or account information in this public repository.
