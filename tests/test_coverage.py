@@ -72,6 +72,15 @@ class CoverageTests(unittest.TestCase):
         self.assertTrue(report['ready_for_independent_review'])
         self.assertFalse(report['performance_evaluation_approved'])
 
+    def test_missing_bar_times_for_present_month(self):
+        self.dataset()
+        report = audit(self.root, self.start, self.end)
+        row = report['months'][0]
+        self.assertIn('2020-01-01', row['missing_expected_bar_times_utc'])
+        self.assertEqual(len(row['missing_expected_bar_times_utc']['2020-01-01']), 33)
+        self.assertEqual(row['missing_expected_bar_times_utc']['2020-01-01'][0], '07:00')
+        self.assertNotIn('2020-01-02', row['missing_expected_bar_times_utc'])
+
     def test_histdata_requires_preceding_archive_provenance(self):
         raw = self.root / 'histdata-xauusd-2020-01.zip'
         import zipfile

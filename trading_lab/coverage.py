@@ -88,9 +88,14 @@ def audit(root: Path, start: date, end: date, calendar_path: Path | None = None)
                 raise ValueError('bar outside UTC month')
             times = {b.timestamp for b in bars}
             observed = {b.timestamp.date() for b in bars}
-            complete = [d for d in expected if all(
-                datetime.combine(d, time(7), timezone.utc) + i * timedelta(minutes=15) in times
-                for i in range(33))]
+            missing_by_date = {}
+            for d in expected:
+                session = [datetime.combine(d, time(7), timezone.utc) + i * timedelta(minutes=15)
+                           for i in range(33)]
+                missing = [ts.strftime('%H:%M') for ts in session if ts not in times]
+                if missing:
+                    missing_by_date[d.isoformat()] = missing
+            complete = [d for d in expected if d.isoformat() not in missing_by_date]
             raw_inputs = manifest['inputs']
             if not raw_inputs or any(not re.fullmatch(r'[0-9a-f]{64}', item['sha256']) for item in raw_inputs):
                 raise ValueError('missing raw provenance')
@@ -107,7 +112,8 @@ def audit(root: Path, start: date, end: date, calendar_path: Path | None = None)
                        source=manifest['source'], utc_boundary_provenance_verified=boundary_verified, manifest_sha256=sha256(folder / 'manifest.json'),
                        tick_sha256=digest['ticks.csv.gz'], bar_sha256=digest['mid_m15.csv'],
                        complete_expected_sessions=len(complete),
-                       incomplete_expected_dates=[d.isoformat() for d in expected if d not in complete],
+                       incomplete_expected_dates=list(missing_by_date),
+                       missing_expected_bar_times_utc=missing_by_date,
                        absent_weekdays=[d.isoformat() for d in days if d not in observed],
                        gap_count_over_60_seconds_including_closures=gap_count)
         except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:

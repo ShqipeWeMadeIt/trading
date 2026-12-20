@@ -75,6 +75,22 @@ class IngestTests(unittest.TestCase):
                    expected_sha256={raw: '0' * 64})
         self.assertFalse(self.out.exists())
 
+    def test_gzip_level_changes_encoding_not_quotes_or_bars(self):
+        raw = self.root / 'raw.csv'
+        raw.write_text('20260706 020000000,100,101,0\n20260706 020100000,100,102,0\n')
+        kwargs = dict(source_format='histdata-tick', source='synthetic', rights_note='invented fixture',
+                      start=date(2026, 7, 6), end=date(2026, 7, 8))
+        r9 = ingest([raw], self.out, **kwargs, gzip_level=9)
+        out3 = self.root / 'out3'
+        r3 = ingest([raw], out3, **kwargs, gzip_level=3)
+        self.assertEqual(gzip.decompress((self.out/'ticks.csv.gz').read_bytes()),
+                         gzip.decompress((out3/'ticks.csv.gz').read_bytes()))
+        self.assertEqual(r9['outputs']['mid_m15.csv'], r3['outputs']['mid_m15.csv'])
+        self.assertEqual(r3['gzip_compression_level'], 3)
+        self.assertEqual(r9['normalized_tick_csv_sha256'], r3['normalized_tick_csv_sha256'])
+        with self.assertRaises(ValueError):
+            ingest([raw], self.root/'invalid', **kwargs, gzip_level=0)
+
     def test_existing_output_refused(self):
         self.out.mkdir()
         with self.assertRaises(FileExistsError):
