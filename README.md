@@ -21,12 +21,17 @@ The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and pr
 - [x] Implement and test a deterministic baseline with synthetic fixtures.
 - [x] Implement historical XAUUSD acquisition and validation; verify one real training-month archive.
 - [ ] Confirm usage terms and assemble a multi-year, independently checked dataset.
-- [ ] Model bid/ask tick execution, broker contract units, spreads, commissions, margin and financing.
+- [x] Implement tested bid/ask tick execution, cash-backed quantity mapping, spread stress, slippage and commission.
+- [ ] Reconcile execution and model venue-specific contract constraints, margin/stop-out and financing.
 - [ ] Define preregistered walk-forward splits and compare alternative approaches against benchmarks.
 - [ ] Validate an independently implemented MQL5 EA in Strategy Tester and a demo account.
 
 See the [research protocol](docs/RESEARCH_PROTOCOL.md), [vendor public-claims notes](research/oneggbot-public-claims.md), [data contract](docs/DATA.md) and [agent rules](AGENTS.md). 
 
+## Tick execution
+
+A separate streaming tick simulator retains the same transparent benchmark signals while executing on bid/ask quotes. See [execution model and reproducible commands](docs/TICK_EXECUTION.md). No live integration or verified profitability.
+
 ## Current limitations
 
-The simulator is deliberately simplified: 15-minute midpoint OHLC, fixed cost estimates, no tick-level execution, no leverage/margin modeling, no overnight financing, one trade per complete UTC window. Incomplete sessions are excluded retrospectively; this may bias a historical sample. Entirely absent dates are not counted. Drawdown uses sampled equity and is not true tick-level drawdown. Intrabar exit time is recorded as the bar open timestamp, not an exact execution time. Parameters are illustrative, not recommendations. No real-world profitability has been established.
+The original OHLC simulator is deliberately simplified: 15-minute midpoint OHLC, fixed cost estimates, no tick-level execution, no leverage/margin modeling, no overnight financing, one trade per complete UTC window. Incomplete sessions are excluded retrospectively; this may bias a historical sample. Entirely absent dates are not counted. Drawdown uses sampled equity and is not true tick-level drawdown. Intrabar exit time is recorded as the bar open timestamp, not an exact execution time. Parameters are illustrative, not recommendations. The separate tick benchmark improves execution fidelity but lacks venue-specific margin, financing and execution reconciliation. No real-world profitability has been established.
