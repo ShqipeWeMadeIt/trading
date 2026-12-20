@@ -1,4 +1,4 @@
-"""Offline, cash-backed tick execution of the transparent range-breakout benchmark."""
+"""Offline, cash-backed tick execution of transparent benchmark signals."""
 from __future__ import annotations
 
 import argparse
@@ -13,6 +13,7 @@ from typing import Iterable
 
 from trading_lab.baseline import Config
 from trading_lab.ingest import sha256
+from trading_lab.signals import SignalContext, SignalRule, signal
 
 
 @dataclass(frozen=True)
@@ -67,7 +68,8 @@ def read_ticks(path: Path):
             yield Tick(datetime.fromisoformat(row['timestamp']), float(row['bid']), float(row['ask']))
 
 
-def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig()) -> dict:
+def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig(), *,
+                   rule: SignalRule = SignalRule()) -> dict:
     """Stream ordered quotes. No future completeness filtering; no fabricated final fill."""
     cash = peak_equity = peak_cash = peak_closed = cfg.initial_cash
     equity = cash
@@ -75,9 +77,9 @@ def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig()) -> dic
     trades = []
     position = None
     day = bucket = previous = None
-    high = low = last_mid = None
+    high = low = last_mid = range_first = None
     blocked = traded = False
-    count = gaps = rejected = eligible = blocked_sessions = 0
+    count = gaps = rejected = eligible = blocked_sessions = attempts = 0
     first = last = None
     step = timedelta(minutes=cfg.interval_minutes)
     quantity, fee = cfg.quantity, cfg.fee
@@ -138,7 +140,7 @@ def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig()) -> dic
         if day != ts.date():
             day = ts.date()
             start, end, cutoff = (datetime.combine(day, t, ts.tzinfo) for t in (cfg.range_start, cfg.range_end, cfg.session_end))
-            bucket = high = low = last_mid = None
+            bucket = high = low = last_mid = range_first = None
             blocked = traded = False
 
         if ts < start or ts >= cutoff or day.weekday() >= 5:
@@ -157,8 +159,11 @@ def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig()) -> dic
         # A previous bar's close is known only after a quote enters the next bar.
         if (not blocked and not traded and position is None and bucket is not None
                 and current == bucket + step and bucket >= end and high is not None):
-            side = 1 if last_mid > high else -1 if last_mid < low else 0
+            side = signal(rule, SignalContext(boundary=current, range_end=end, cutoff=cutoff,
+                                              interval=step, range_first=range_first, range_high=high,
+                                              range_low=low, completed_close=last_mid))
             if side:
+                attempts += 1
                 traded = True
                 entry = ask + cfg.slippage if side == 1 else bid - cfg.slippage
                 # Full notional cash backing for either side; illustrative, no broker margin.
@@ -187,6 +192,7 @@ def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig()) -> dic
                         position = None
                         mark(cash)
         if current < end:
+            range_first = mid if range_first is None else range_first
             high = mid if high is None else max(high, mid)
             low = mid if low is None else min(low, mid)
         bucket, last_mid = current, mid
@@ -195,7 +201,13 @@ def simulate_ticks(ticks: Iterable[Tick], cfg: TickConfig = TickConfig()) -> dic
         raise ValueError('no ticks')
     wins = [tr['net_pnl'] for tr in trades if tr['net_pnl'] > 0]
     losses = [-tr['net_pnl'] for tr in trades if tr['net_pnl'] < 0]
+    closed_seconds = sum((datetime.fromisoformat(tr['exit_time']) - datetime.fromisoformat(tr['entry_time'])).total_seconds()
+                         for tr in trades)
+    open_seconds = (last - datetime.fromisoformat(position['entry_time'])).total_seconds() if position else 0.0
     return {'model': 'offline cash-backed tick benchmark; no broker margin or live execution',
+            'signal_rule': asdict(rule), 'entry_signal_attempts': attempts,
+            'closed_position_seconds': closed_seconds, 'open_position_seconds_at_end': open_seconds,
+            'total_observed_position_seconds': closed_seconds + open_seconds,
             'configuration': asdict(cfg), 'first_tick': first.isoformat(), 'last_tick': last.isoformat(),
             'ticks': count, 'gaps_over_60_seconds_including_closures': gaps,
             'initial_cash': cfg.initial_cash, 'ending_cash': cash, 'ending_marked_equity': equity,
