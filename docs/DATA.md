@@ -125,6 +125,57 @@ All twelve 2018 archives were obtained sequentially using bounded single-month i
 
 **New quality concern, not a performance observation:** March 2018 has 2,834,459 retained ticks across 1,940 M15 bars (1,461.1 ticks/bar), whereas April has 1,074,294 across 1,946 bars (552.1 ticks/bar), a 62.2% reduction in observed tick density. Counts of quote gaps over 60 seconds (including closures) rose from 33 to 121. Both files passed integrity checks; April still has all default-session bar starts. May and June likewise have lower tick counts than the first quarter. Cause unknown; do not assume normal market behavior, provider feed changes or an ingestion error without evidence. Compare this discontinuity and spread/gap characteristics against independently acquired bid/ask data before strategy evaluation. Do not remove the months or change evaluation splits to improve performance. Calendar, independent data and venue execution review remain blockers. No strategy performance evaluation was performed in this phase.
 
+### 2019 completion checkpoint (2026-12-20)
+
+Eleven missing 2019 source archives were downloaded with bounded single-month invocations; December was already available from the January 2020 pilot. January–September were normalized in three batches. October initially failed the strict timestamp-order check; December was normalized separately, followed by the reviewed hash-bound exact duplicate-block remediation for October and November below. The full audit rechecked every present compressed tick and M15 hash, and all twelve new decoded CSV hashes separately matched.
+
+| UTC period | File-integrity verified months | Retained ticks | M15 bars | Default session bar-presence (weekdays) |
+| --- | ---: | ---: | ---: | ---: |
+| 2016 | 12/12 | 27,234,216 | 23,641 | 258/261 |
+| 2017 | 12/12 | 33,495,102 | 23,590 | 257/260 |
+| 2018 | 12/12 | 20,369,148 | 23,746 | 258/261 |
+| 2019 | 12/12 | 36,782,081 | 23,578 | 257/261 |
+| 2020-01 | 1/1 | 4,020,833 | 2,008 | 22/23 |
+| Total | 49/120 target months | 121,901,380 | 96,563 | 1,052/1,066 |
+
+71 target months remain missing, no present files are invalid and no present month lacks adjacent-month manifest provenance. Development coverage is 49/60 months; next missing raw source is February 2020. Fourteen default weekday sessions remain unresolved: thirteen lack all 33 expected starts, and May 27, 2019 lacks sixteen morning starts. See [calendar review](CALENDAR_REVIEW.md). The two repaired manifests record exactly 2,736 removed raw rows from the same hash-bound October source (not two separate source removals). October retains 4,608,451 UTC ticks and November retains 2,970,095 UTC ticks. Original raw files, normalized quote files and diagnostic reports remain local and ignored. No validation/final holdout archive has been downloaded. No strategy performance testing performed; independent source/calendar/venue economics and reviewed remediation remain gating concerns.
+
+### Reviewed October 2019 exact repeated block (2026-12-20)
+
+Strict normalization initially stopped with a backwards timestamp in the original October archive; no partial month was published. Direct sequential inspection, with the original acquisition hash verified before and after the read, found one reversal at physical CSV row 3,947,934. Two adjacent blocks each contain 2,736 rows over the same raw timestamp interval on October 27, 19:00–19:59 fixed UTC−05:00. They have identical timestamp and complete-row sets; a separate raw-file read verified exact equality of all 2,736 rows in order. The repair implementation additionally verifies **all original CSV fields in order** at ingestion. This is a duplicate-block anomaly, not a basis for arbitrary timezone reinterpretation, sorting or interpolation. Do not repair any unrelated reversal or changed archive using this specification.
+
+The immutable reviewed specification is [research/reviewed-2019-10-repeat.json](../research/reviewed-2019-10-repeat.json). It is explicitly supplied to the normalizer, not applied by default:
+
+```powershell
+python -m trading_lab.prepare_months --start 2019-10-01 --end 2019-12-01 --normalize-ready 2 --confirm-local-research --repair-spec research/reviewed-2019-10-repeat.json
+```
+
+October is required both for its own UTC dataset and the adjacent November boundary. The original source ZIP remains unchanged. The opt-in repair verifies the source SHA-256, buffers only the specified first block (bounded at 100,000 rows), compares every field of the adjacent second block, and skips that copy only if all rows match in order. Any mismatch, truncation, changed hash or other chronological reversal still fails atomically. No price/timestamp is modified; no generic sorting occurs. The input manifest retains the physical source row count and records the reviewed repair, its original hash, both block positions and removed row count. The removed count is a source-input count, separate from the retained-interval tick count; November consumes the October archive even though the duplicate block is outside its target interval. This is a transparent engineering choice subject to independent review before evaluation, not validation of the provider's original quote accuracy.
+
+### Quote-density and session-gap diagnostic
+
+Read-only, performance-blind diagnostic of normalized quotes. Run on a selected range (streaming every tick can take time):
+
+```powershell
+python -m trading_lab.quote_quality --start 2018-03-01 --end 2018-05-01 > reports/quote-quality-2018-mar-apr.json
+```
+
+The diagnostic first audits the monthly files, then checks the decoded hash (when present in the manifest), validates explicit UTC timestamps and executable bid/ask ordering, and independently recounts ticks, unique M15 bar timestamps and quote gaps over 60 seconds. It cross-checks the audited bar timestamp set and manifest counts, then rechecks the input hashes. It reports mean and dominant observed spread (the latter rounded to six decimal places), per-weekday quote counts, mean and modal spread/share during the interior session, number of observed M15 buckets, gaps strictly within the session, and leading/trailing time without a quote. Its interior interval is **07:00 inclusive to 15:00 exclusive UTC**, comprising 32 nominal M15 starts; this is intentionally distinct from the 33-bar cutoff-inclusive coverage audit. No intra-session gap is counted across day/session edges. Empty weekdays have zero quote counts and undefined edge times; they are not classified as holidays.
+
+Adjacent-month changes in overall ticks per observed bar or median session quotes on days with all 32 interior bar starts are flagged when the absolute relative change is at least 40% (adjustable diagnostic threshold, not an acceptance criterion). Neighboring weekday sessions with all 32 starts are also compared; missing/incomplete sessions or months break the chain. Weekends are skipped; a Friday–Monday comparison is permitted. These are review indicators, not assumptions that every session has equivalent quote activity. Do not select or exclude strategy data based on the flags. The diagnostic never approves performance testing.
+
+**March 2018 follow-up:** the independently recounted normalized data matched the audited files. The daily series locates the abrupt change between Friday March 23 (74,844 quotes in the interior session) and Monday March 26 (20,139; 73.1% fewer). Counts stayed lower March 27–29. A separate direct count from the original March archive (raw timestamp strings 02:00–10:00 fixed UTC−05:00, equivalent to 07:00–15:00 UTC) matched all five selected normalized daily counts exactly. The raw archive SHA-256 matched its acquisition sidecar and was unchanged before/after the count. The drop is present in the acquired raw file, not just the normalized output for those dates; this does not establish why the provider's recorded quote frequency changed.
+
+| Metric | March 2018 | April 2018 |
+| --- | ---: | ---: |
+| Median interior-session quotes on days with all 32 starts | 63,497 | 21,606 |
+| Internal session gaps over 60 seconds | 0 | 3 |
+| Fraction of ticks with modal spread 0.35 (rounded to 6 decimals) | 99.76% | 99.03% |
+
+The observed modal spread concentration is another execution-model risk to independently examine; a valid file does not establish actual fill economics or market depth. A follow-up December 2018 scan and direct count of the corresponding raw archive (acquisition hash matched) located a second regime change: on December 14 the 0.35 spread accounted for 98.35% of 23,575 interior-session quotes; on December 17 only about 0.01% of 30,740 quotes had that spread (raw counts, rounded to six decimals). The normalized scan matched the two daily quote counts; December 17's modal spread was 0.287 with a share of 11.83%, and the mean spread dropped from 0.35071 to 0.28517. The raw archive itself contains the spread-distribution change. Do not equate any of these prices with broker fill costs.
+
+May–June 2019 follow-up scans matched the audited counts and identified a 50.6% increase in ticks per observed bar and 53.7% rise in median counts on all-32-bar weekdays. Neither implies a source defect by itself. May 27 recorded 11,742 interior quotes, all after 11:00 UTC, with 16 of 32 interior bars present; direct raw counts matched, and other-venue holiday notices do not explain this morning gap (see [calendar review](CALENDAR_REVIEW.md)). The 2019 May and June modal spread was 0.287 with shares of 10.47% and 9.73% of all monthly quotes, unlike the nearly fixed earlier spread. No independent reference quote source has been acquired. This review is not an explanation of the underlying feed change or proof of its market representativeness.
+
 ### Independent source comparison (diagnostic)
 
 When an independently obtained, authorized XAUUSD bid/ask tick archive is available, normalize its UTC CSV separately with `trading_lab.ingest --format utc-tick`, an accurate provider/source identifier and documented local usage rights. Output to `data/reference/xauusd-YYYY-MM` using exactly the same inclusive start/exclusive end and UTC price convention as the primary dataset.

@@ -54,6 +54,20 @@ class PreparationTests(unittest.TestCase):
         self.assertEqual(r['prepared_months'], [])
         self.assertEqual(sha256(out / 'manifest.json'), before)
 
+    def test_reviewed_exact_repeat_requires_explicit_spec_and_records_provenance(self):
+        self.archive(date(2019,12,1),'20191231 200000000,100,101,0\n')
+        a='20200102 020000000,101,102,0\n'; b='20200102 020100000,102,103,0\n'
+        path, meta=self.archive(self.start,a+b+a+b)
+        opts=dict(normalize_ready=1,confirm_local_research=True)
+        with self.assertRaisesRegex(ValueError,'timestamps moved backwards'):
+            prepare(self.raw,self.normalized,self.start,self.end,**opts)
+        spec=self.root/'reviewed.json';spec.write_text(json.dumps({path.name:{'source_sha256':meta['sha256'],'first_row':1,'length':2}}))
+        r=prepare(self.raw,self.normalized,self.start,self.end,repair_spec=spec,**opts)
+        self.assertEqual(r['prepared_months'][0]['ticks'],3)
+        m=json.loads((self.normalized/'xauusd-2020-01'/'manifest.json').read_text())
+        self.assertEqual(m['inputs'][1]['verified_repeated_block_repair']['removed_rows'],2)
+        self.assertEqual(sha256(path),meta['sha256'])
+
     def test_hash_tampering_stops_preparation(self):
         self.complete_pair()
         path = archive_path(self.raw, self.start)

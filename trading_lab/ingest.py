@@ -12,8 +12,11 @@ import re
 import tempfile
 import zipfile
 from contextlib import contextmanager
+from dataclasses import asdict
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
+
+from trading_lab.repeat_repair import RepeatRepair, checked_rows
 
 
 UTC = timezone.utc
@@ -49,11 +52,12 @@ def raw_text(path: Path):
         raise ValueError(f'{path.name}: expected CSV or ZIP')
 
 
-def parsed_ticks(path: Path, source_format: str):
+def parsed_ticks(path: Path, source_format: str, repair: RepeatRepair | None = None):
     with raw_text(path) as stream:
         if source_format == 'histdata-tick':
             reader = csv.reader(stream)
-            for i, row in enumerate(reader, 1):
+            numbered = checked_rows(reader, repair) if repair is not None else enumerate(reader, 1)
+            for i, row in numbered:
                 try:
                     if len(row) != 4 or HISTDATA_TIMESTAMP.fullmatch(row[0]) is None:
                         raise ValueError('expected DateTime,Bid,Ask,Volume and millisecond timestamp')
@@ -88,11 +92,16 @@ def dates(start: date, end: date):
 
 def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
            rights_note: str, start: date, end: date, symbol: str = 'XAUUSD',
-           expected_sha256: dict[Path, str] | None = None, gzip_level: int = 9) -> dict:
+           expected_sha256: dict[Path, str] | None = None, gzip_level: int = 9,
+           repeat_repairs: dict[Path, RepeatRepair] | None = None) -> dict:
     if type(gzip_level) is not int or not 1 <= gzip_level <= 9:
         raise ValueError('gzip compression level must be an integer from 1 to 9')
     if not paths or start >= end or not source.strip() or not rights_note.strip() or not symbol.strip():
         raise ValueError('provide inputs, source, rights note, symbol and positive date interval')
+    repeat_repairs = repeat_repairs or {}
+    if repeat_repairs and (source_format != 'histdata-tick' or not set(repeat_repairs).issubset(paths)
+                           or any(not isinstance(spec, RepeatRepair) for spec in repeat_repairs.values())):
+        raise ValueError('repeat repair requires explicitly specified HistData inputs')
     if out.exists():
         raise FileExistsError(f'output exists: {out}')
     start_ts, end_ts = (datetime.combine(d, time(), UTC) for d in (start, end))
@@ -118,8 +127,11 @@ def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
                 raw_hash = sha256(path)
                 if expected_sha256 is not None and expected_sha256.get(path) != raw_hash:
                     raise ValueError(f'{path.name}: source hash does not match acquisition record')
+                repair = repeat_repairs.get(path)
+                if repair is not None and repair.source_sha256 != raw_hash:
+                    raise ValueError(f'{path.name}: repeated-block repair source hash mismatch')
                 rows = 0
-                for ts, bid, ask in parsed_ticks(path, source_format):
+                for ts, bid, ask in parsed_ticks(path, source_format, repair):
                     rows += 1
                     if not (math.isfinite(bid) and math.isfinite(ask) and 0 < bid <= ask):
                         raise ValueError(f'{path.name}: invalid bid/ask at {ts.isoformat()}')
@@ -159,7 +171,10 @@ def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
                     raise ValueError(f'{path.name}: empty input')
                 if sha256(path) != raw_hash:
                     raise ValueError(f'{path.name}: source modified during import')
-                files.append({'file': path.name, 'sha256': raw_hash, 'size_bytes': path.stat().st_size, 'rows': rows})
+                item = {'file': path.name, 'sha256': raw_hash, 'size_bytes': path.stat().st_size, 'rows': rows + (repair.length if repair else 0)}
+                if repair is not None:
+                    item['verified_repeated_block_repair'] = asdict(repair) | {'removed_rows': repair.length, 'second_block_first_row': repair.first_row + repair.length}
+                files.append(item)
         if not count:
             raise ValueError('no ticks in requested interval')
         bars_path = work / 'mid_m15.csv'
