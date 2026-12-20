@@ -4,6 +4,8 @@
 
 Can an independently implemented gold breakout strategy show a persistent, net-of-costs advantage over simple baselines? H0: observed profits are consistent with chance, selection or execution assumptions. H1: positive risk-adjusted and net performance persists out of sample. Neither has been established.
 
+See [prospective evaluation plan v0.1](EVALUATION_PLAN.md) for target dates, readiness gates and safeguards. Formal preregistration remains blocked by coverage and execution reconciliation.
+
 ## Baselines and experimental stages
 
 1. Start with one UTC range, one trade per complete session, next-bar open after a confirmed close beyond the range, fixed stop/target distance and explicit round-trip cost. The default 07:00–08:00 range, 15:00 session cutoff, distances and costs are arbitrary illustrative settings, not inferred vendor parameters. Use no recovery doubling or leveraged execution.

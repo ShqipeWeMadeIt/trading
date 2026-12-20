@@ -20,13 +20,15 @@ The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and pr
 - [x] Establish research and simulator safety rules.
 - [x] Implement and test a deterministic baseline with synthetic fixtures.
 - [x] Implement historical XAUUSD acquisition and validation; verify one real training-month archive.
-- [ ] Confirm usage terms and assemble a multi-year, independently checked dataset.
+- [x] Audit the 2016–2025 monthly catalog and implement a local multi-year coverage audit.
+- [ ] Assemble and independently reconcile the full multi-year dataset and usage terms.
 - [x] Implement tested bid/ask tick execution, cash-backed quantity mapping, spread stress, slippage and commission.
 - [ ] Reconcile execution and model venue-specific contract constraints, margin/stop-out and financing.
-- [ ] Define preregistered walk-forward splits and compare alternative approaches against benchmarks.
+- [x] Document prospective chronological evaluation partitions and candidate evaluation rules.
+- [ ] Finalize preregistration after data/execution gates, then compare alternative approaches against benchmarks.
 - [ ] Validate an independently implemented MQL5 EA in Strategy Tester and a demo account.
 
-See the [research protocol](docs/RESEARCH_PROTOCOL.md), [vendor public-claims notes](research/oneggbot-public-claims.md), [data contract](docs/DATA.md) and [agent rules](AGENTS.md). 
+See the [prospective evaluation plan](docs/EVALUATION_PLAN.md), [research protocol](docs/RESEARCH_PROTOCOL.md), [vendor public-claims notes](research/oneggbot-public-claims.md), [data contract](docs/DATA.md) and [agent rules](AGENTS.md). 
 
 ## Tick execution
 
