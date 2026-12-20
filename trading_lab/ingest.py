@@ -19,6 +19,7 @@ from pathlib import Path
 UTC = timezone.utc
 EST_FIXED = timezone(timedelta(hours=-5))
 STEP = timedelta(minutes=15)
+HISTDATA_TIMESTAMP = re.compile(r'[0-9]{8} [0-9]{9}')
 
 
 def sha256(path: Path) -> str:
@@ -48,9 +49,9 @@ def parsed_ticks(path: Path, source_format: str):
             reader = csv.reader(stream)
             for i, row in enumerate(reader, 1):
                 try:
-                    if len(row) != 4 or re.fullmatch(r'\d{8} \d{9}', row[0]) is None:
+                    if len(row) != 4 or HISTDATA_TIMESTAMP.fullmatch(row[0]) is None:
                         raise ValueError('expected DateTime,Bid,Ask,Volume and millisecond timestamp')
-                    ts = datetime.strptime(row[0], '%Y%m%d %H%M%S%f').replace(tzinfo=EST_FIXED).astimezone(UTC)
+                    ts = datetime.fromisoformat(row[0][:15] + '.' + row[0][15:]).replace(tzinfo=EST_FIXED).astimezone(UTC)
                     yield ts, float(row[1]), float(row[2])
                 except ValueError as exc:
                     raise ValueError(f'{path.name}:{i}: {exc}') from exc
@@ -80,7 +81,8 @@ def dates(start: date, end: date):
 
 
 def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
-           rights_note: str, start: date, end: date, symbol: str = 'XAUUSD') -> dict:
+           rights_note: str, start: date, end: date, symbol: str = 'XAUUSD',
+           expected_sha256: dict[Path, str] | None = None) -> dict:
     if not paths or start >= end or not source.strip() or not rights_note.strip() or not symbol.strip():
         raise ValueError('provide inputs, source, rights note, symbol and positive date interval')
     if out.exists():
@@ -106,6 +108,8 @@ def ingest(paths: list[Path], out: Path, *, source_format: str, source: str,
             tick_writer.writerow(['timestamp', 'bid', 'ask'])
             for path in paths:
                 raw_hash = sha256(path)
+                if expected_sha256 is not None and expected_sha256.get(path) != raw_hash:
+                    raise ValueError(f'{path.name}: source hash does not match acquisition record')
                 rows = 0
                 for ts, bid, ask in parsed_ticks(path, source_format):
                     rows += 1

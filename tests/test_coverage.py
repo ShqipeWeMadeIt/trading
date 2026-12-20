@@ -72,6 +72,17 @@ class CoverageTests(unittest.TestCase):
         self.assertTrue(report['ready_for_independent_review'])
         self.assertFalse(report['performance_evaluation_approved'])
 
+    def test_histdata_requires_preceding_archive_provenance(self):
+        raw = self.root / 'histdata-xauusd-2020-01.zip'
+        import zipfile
+        with zipfile.ZipFile(raw, 'w') as archive:
+            archive.writestr('ticks.csv', '20200102 020000000,100,101,0\n')
+        ingest([raw], self.root / 'xauusd-2020-01', source_format='histdata-tick',
+               source='synthetic', rights_note='invented fixture', start=self.start, end=self.end)
+        r = audit(self.root, self.start, self.end)
+        self.assertEqual(r['utc_boundary_provenance_unverified_months'], ['2020-01'])
+        self.assertFalse(r['ready_for_independent_review'])
+
     def test_calendar_requires_complete_classification(self):
         with self.assertRaises(ValueError):
             load_calendar(self.calendar(exclude=self.start), self.start, self.end)
