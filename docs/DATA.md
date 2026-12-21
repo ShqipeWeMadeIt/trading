@@ -276,3 +276,32 @@ The diagnostic checks both monthly manifests and file hashes using the coverage 
 - MetaTrader chart data may be bid or last prices, not mid: https://www.metatrader5.com/en/terminal/help/charts_analysis/charts
 
 Prefer several years of lawful, timestamped gold bid/ask tick data, and verify terms before use/redistribution. A second independent source helps detect broker-specific artifacts. The primary data acquisition and file-integrity audit now cover the full intended ten-year interval; independent calendar/source completeness and execution reconciliation remain pending. Redistribution permission and multi-year completeness are not established. Do not publish broker exports or account information in this public repository.
+
+### 2023 cross-format and different-provider presence review (2026-12-21)
+
+Acquired the public [HistData 2023 Generic ASCII M1 bid OHLC archive](https://www.histdata.com/download-free-forex-historical-data/?/ascii/1-minute-bar-quotes/xauusd/2023) through its official download form, preserving the ZIP and download metadata privately. [Format documentation](https://www.histdata.com/f-a-q/data-files-detailed-specification/) identifies the M1 prices as bid, not midpoint; the fixed UTC−05:00 conversion remains the same. The archive has 308,812 physical M1 rows, including 60 identical repeated rows and one backward timestamp. The read-only presence diagnostic counts identical duplicates, rejects conflicting duplicates, verifies SHA-256 before/after, and does not normalize or repair the file. The intended comparison interval is default weekday 07:00–15:00 UTC inclusive at M15 starts, so the fixed-offset archive year boundary does not truncate these starts.
+
+```powershell
+python -m trading_lab.compare_m1_presence --year 2023 --archive data/reference_raw/histdata-xauusd-m1-2023.zip --sha256 89a4f3f7ec2a52b29fbce8d4ca2ab650971817ae371b332f5fe471a488bcffc2 > reports/m1-presence-2023.json
+```
+
+All 1,139 missing default-session M15 starts in the 2023 tick-derived bars are also missing from the M1-derived presence set. No slot is exclusive to either format. This is same-provider corroboration, not independent validation; it cannot remedy the absent bid/ask quotes. The original source files and prior partition identities remain unchanged.
+
+The [Forexite public archive catalog](https://www.forexite.com/free_forex_quotes/forex_history_arhiv.html) lists dated MetaStock ZIP files and GMT+1 timestamps. Five publicly linked daily archives were obtained (one request at a time, no login/payment), corresponding to the already documented raw-gap sample dates. Each contains 1,440 XAUUSD minute records. Archive bytes, source URLs and acquisition hashes are retained privately. The diagnostic validates the CSV header, chronological XAUUSD records, finite positive consistent OHLC, expected date bounds and archive hash before/after. It converts the catalog's GMT+1 to UTC and tests for a strictly nonflat high/low in the 14 interior minutes of each missing 15-minute bucket, avoiding exact boundary timestamps. Presence of flat records is not treated as proof of price activity. Reports include counts rather than prices, with no simulation or quote imputation.
+
+```powershell
+python -m trading_lab.forexite_presence --day 2023-03-01 --archive data/reference_raw/forexite-2023-03-01.zip --sha256 aea8afadebc227451b8138c70eef389bf74b17b7a6177bcc341248895e9bf7e5 > reports/forexite-2023-03-01.json
+```
+
+| UTC sample date | Missing tick M15 slots | Slots containing nonflat Forexite minutes |
+| --- | ---: | ---: |
+| 2023-02-20 | 12 | 12 |
+| 2023-03-01 | 9 | 9 |
+| 2023-03-02 | 12 | 12 |
+| 2023-04-03 | 8 | 8 |
+| 2023-05-01 | 8 | 8 |
+| Total | 49 | 49 |
+
+This supports source-specific gaps on the sampled dates; the archive's actual feed lineage, price side, exact minute-label convention, historical execution fidelity and redistribution rights remain unverified. It cannot replace missing synchronized bid/ask ticks or certify the unsampled 1,090 missing slots. It does not establish that all dates were full trading sessions. Do not copy the M1 OHLC prices into the primary tick files, splice in an unrelated provider, or select dates based on returns. The data blocker remains.
+
+Other-source access review: [Exness public tick history](https://www.exness.global/tick-history/) describes indicative bid/ask data, but the page request returned HTTP 403; stopped without retrying/bypassing. Dukascopy's [official export documentation](https://wiki.dukascopy.com/en/development/data-export) describes a requester-pays S3 daily tick archive; no AWS requests, account creation or costs were authorized. Earlier public hourly request returned HTTP 429; no workaround attempted. [Forex Tester basic data](https://desktop.forextester.com/data/datasources) describes bid-only Forexite minute bars; its [service description](https://desktop.forextester.com/historyservicedescription) associates free access with a purchased software license. No download from that service. An independent authorized XAUUSD bid/ask demo export remains required, not just another bar archive. The Forexite format-information page also returned HTTP 403; the sample uses only the publicly linked archive catalog and makes no unverified price-side or bar-label assumptions.
