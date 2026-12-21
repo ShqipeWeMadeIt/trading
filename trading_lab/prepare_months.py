@@ -14,6 +14,7 @@ from pathlib import Path
 from trading_lab.acquire_histdata import acquire, HOST
 from trading_lab.coverage import audit, month_after, months
 from trading_lab.ingest import ingest, sha256
+from trading_lab.repeat_repair import load_repairs
 
 
 RIGHTS = 'Publicly offered for backtesting; local research only; redistribution rights not established'
@@ -121,8 +122,15 @@ def write_record(path: Path, record: dict):
 
 def prepare(raw: Path, normalized: Path, start: date, end: date, *,
             download_next: bool = False, normalize_ready: int = 0,
-            confirm_local_research: bool = False, gzip_level: int = 3) -> dict:
+            confirm_local_research: bool = False, gzip_level: int = 3,
+            repair_spec: Path | None = None) -> dict:
     requested = list(months(start, end))
+    repairs = load_repairs(repair_spec) if repair_spec else {}
+    if repair_spec and not normalize_ready:
+        raise ValueError('repair specification requires explicitly requested normalization')
+    expected_names = {archive_path(raw, source).name for month in requested for source in (previous_month(month), month)}
+    if not set(repairs).issubset(expected_names):
+        raise ValueError('repair specification names an archive outside the requested source interval')
     if type(gzip_level) is not int or not 1 <= gzip_level <= 9:
         raise ValueError('gzip compression level must be an integer from 1 to 9')
     if not 0 <= normalize_ready <= 3:
@@ -157,7 +165,8 @@ def prepare(raw: Path, normalized: Path, start: date, end: date, *,
             out = normalized / f'xauusd-{month:%Y-%m}'
             result = ingest(list(inputs), out, source_format='histdata-tick', source=SOURCE,
                             rights_note=RIGHTS, start=month, end=month_after(month),
-                            expected_sha256=inputs, gzip_level=gzip_level)
+                            expected_sha256=inputs, gzip_level=gzip_level,
+                            repeat_repairs={path: repairs[path.name] for path in inputs if path.name in repairs})
             checked = audit(normalized, month, month_after(month))
             if not checked['all_month_files_verified']:
                 raise ValueError(f'{out.name}: post-ingestion audit failed')
@@ -176,11 +185,12 @@ def main():
     parser.add_argument('--download-next', action='store_true', help='Request at most one missing archive from the official site')
     parser.add_argument('--normalize-ready', type=int, default=0, help='Locally prepare up to three missing UTC months')
     parser.add_argument('--confirm-local-research', action='store_true')
+    parser.add_argument('--repair-spec', type=Path, help='Explicit reviewed hash and row range for exact repeated blocks; no general sorting')
     parser.add_argument('--gzip-level', type=int, default=3, help='Compression level for new outputs; level 9 reproduces older compressed bytes.')
     args = parser.parse_args()
     print(json.dumps(prepare(args.raw, args.normalized, args.start, args.end,
                              download_next=args.download_next, normalize_ready=args.normalize_ready,
-                             confirm_local_research=args.confirm_local_research, gzip_level=args.gzip_level), indent=2))
+                             confirm_local_research=args.confirm_local_research, gzip_level=args.gzip_level, repair_spec=args.repair_spec), indent=2))
 
 
 if __name__ == '__main__':
