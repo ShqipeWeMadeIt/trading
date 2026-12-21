@@ -1,11 +1,12 @@
 import argparse
-import hashlib
 import json
 from dataclasses import asdict
 from datetime import time
 from pathlib import Path
 
 from trading_lab.baseline import Config, read_csv, simulate
+from trading_lab.ingest import sha256
+from trading_lab.partition_guard import development_only, SYNTHETIC_OHLC_SHA256
 
 
 def main():
@@ -26,9 +27,15 @@ def main():
     config = Config(range_start=args.range_start, range_end=args.range_end, session_end=args.session_end,
                     stop_distance=args.stop_distance, target_distance=args.target_distance, spread=args.spread,
                     slippage=args.slippage, fee_per_side=args.fee_per_side, quantity=args.quantity, initial_cash=args.initial_cash)
+    digest = sha256(args.csv)
     bars = read_csv(args.csv, config.interval_minutes)
+    if sha256(args.csv) != digest:
+        raise ValueError('input modified during read')
+    if digest not in SYNTHETIC_OHLC_SHA256:
+        list(development_only(bars))
     report = simulate(bars, config)
-    report.update({'data_source': args.source, 'data_sha256': hashlib.sha256(args.csv.read_bytes()).hexdigest(),
+    report.update({'data_source': args.source, 'data_sha256': digest,
+                   'performance_evaluation_approved': False, 'research_scope': 'engineering only',
                    'first_bar': bars[0].timestamp.isoformat(), 'last_bar': bars[-1].timestamp.isoformat(),
                    'configuration': asdict(config), 'model': 'OHLC research benchmark; no leverage/margin or live execution'})
     print(json.dumps(report, indent=2, default=str, allow_nan=False))
