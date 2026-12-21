@@ -31,6 +31,20 @@ class TickTests(unittest.TestCase):
         self.assertGreater(r['marked_equity_drawdown_pct'], 0)
         self.assertEqual(trade['entry_time'], '2016-01-04T07:30:00+00:00')
 
+    def test_published_gold_spread_example_and_round_trip_commission(self):
+        # IC Markets EU gold KID illustrative 5 lots × 100 units × $0.09 spread = $45.
+        # Reconcile a synthetic unchanged quote, not actual broker fills or a sizing recommendation.
+        cfg = replace(CFG, initial_cash=2_000_000, lots=5, units_per_lot=100,
+                      slippage=0, commission_per_lot_side=3.5)
+        r = simulate_ticks([t('07:00', 1900), t('07:15', 1901),
+                            t('07:30', 1902, 1902.09), t('08:00', 1902, 1902.09)], cfg)
+        trade = r['trades'][0]
+        self.assertEqual(trade['reason'], 'session_end')
+        self.assertAlmostEqual(trade['gross_fill_pnl'], -45)
+        self.assertAlmostEqual(trade['commission'], 35)
+        self.assertAlmostEqual(trade['net_pnl'], -80)
+        self.assertAlmostEqual(r['ending_cash'], 1_999_920)
+
     def test_gap_through_stop_and_fees(self):
         r = simulate_ticks(self.long_prefix() + [t('07:31', 95, 96)], CFG)
         trade = r['trades'][0]
