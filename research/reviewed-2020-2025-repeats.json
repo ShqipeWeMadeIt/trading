@@ -8,5 +8,25 @@
     "source_sha256": "c0b23c2abfe3b4735c2102712fb9d9a9a5571cb1b9ffdac6057a6781a023485e",
     "first_row": 4142335,
     "length": 4758
+  },
+  "histdata-xauusd-2022-10.zip": {
+    "source_sha256": "89f02c06a5734e215ed0e3b202d6f96d2fc8111d2711181292a60b34842f7986",
+    "first_row": 4379277,
+    "length": 3671
+  },
+  "histdata-xauusd-2023-10.zip": {
+    "source_sha256": "dc29013c1f8403d0763de0b5a7462e57eb347b5095c12663da2defb389d58d76",
+    "first_row": 2578387,
+    "length": 4136
+  },
+  "histdata-xauusd-2024-10.zip": {
+    "source_sha256": "32d92448517fa1ef292a8f14ef2be52af090c9cbae72ec10bbad240ba30343c1",
+    "first_row": 4487041,
+    "length": 7079
+  },
+  "histdata-xauusd-2025-10.zip": {
+    "source_sha256": "9ec95dac974956eb1913d0093dd4ae958691d2df02bc6abe8429f9da38f34094",
+    "first_row": 7302416,
+    "length": 14005
   }
 }

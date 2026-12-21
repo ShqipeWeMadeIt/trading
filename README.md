@@ -24,10 +24,11 @@ The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and pr
 - [x] Implement restartable, bounded monthly and multi-year acquisition (serial downloads, parallel local normalization) with provenance checks; opt-in hash-bound exact duplicate-block remediation.
 - [x] Implement a tested diagnostic for comparing independently acquired midpoint datasets (reference acquisition pending).
 - [x] Implement read-only quote-density, spread and interior-gap diagnostic; flag March 2018 discontinuity for independent review.
-- [ ] Assemble and independently reconcile the full multi-year dataset and usage terms.
+- [x] Acquire and verify file integrity of all 120 monthly XAUUSD datasets (2016–2025; local only).
+- [ ] Independently reconcile the multi-year dataset, usage terms and calendar, including the systematic 2023 gaps.
 - [x] Implement tested bid/ask tick execution, cash-backed quantity mapping, spread stress, slippage and commission.
 - [ ] Reconcile execution and model venue-specific contract constraints, margin/stop-out and financing.
-- [x] Document prospective chronological evaluation partitions and candidate evaluation rules.
+- [x] Document prospective chronological evaluation partitions and candidate evaluation rules; generate reproducible file identities with a performance-blind partition inventory.
 - [x] Implement synthetic-tested trend, no-trade and seeded randomized signal controls ([details](docs/SIGNAL_CONTROLS.md)).
 - [ ] Finalize preregistration after data/execution gates, then compare alternative approaches against benchmarks.
 - [ ] Validate an independently implemented MQL5 EA in Strategy Tester and a demo account.

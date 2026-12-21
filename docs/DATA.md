@@ -94,6 +94,14 @@ python -m trading_lab.bulk_prepare --start 2020-02-01 --end 2026-01-01 --workers
 
 This acquires at most one official archive at a time, verifies the acquisition sidecar and ZIP structure, waits three seconds after each download, and runs at most four local normalization workers on distinct UTC output folders. The parent owns the preparation lock for the entire operation. Each worker verifies both required source archives, retains the original strict ingestion semantics, publishes only authenticated complete month files atomically, and independently audits them after publication. Already verified months are skipped. The pipeline does not retry or reroute rate limits, unexpected source responses, timestamp errors or other failures; on first observed failure it stops scheduling new work and cancels work not yet running. Already-running workers may finish their own atomic month. Logs are JSON events, not performance reports. Use `--repair-spec` only for documented, hash-bound exact repeats; no automatic sorting or repair. A supplied specification is reread before local task submission and may be extended atomically with independently reviewed entries; existing entries may not be changed or removed during the run. Each queued task receives a snapshot. A task already running without a needed specification still fails and can be resumed. The bulk command checks free capacity before network acquisitions and local task submissions (2 GiB floor) but that is not a storage reservation; review free space for large inputs. A forcibly terminated process can leave a stale lock and unpublished temporary output; inspect both before restarting, never delete verified months or original raw archives. Availability of completed historical periods does not authorize evaluating strategy results on validation or final-test data.
 
+### Fixed-partition file identities
+
+```powershell
+python -m trading_lab.partition_inventory > reports/partition-inventory.json
+```
+
+This read-only inventory uses the predeclared 60-month development, 36-month validation and 24-month final-test intervals. A complete partition receives a deterministic SHA-256 identity binding the exact ordered normalized tick, bar and manifest hashes, UTC boundary provenance indicators and partition dates/name. Any missing/invalid month or missing adjacent-month manifest provenance prevents a full-partition identity. The report lists each partition's counts and uncovered default-session starts separately, not strategy results. File identities are useful later for recording the exact datasets in a preregistration; they do not prove source completeness, calendar authority, execution fidelity, or approval of strategy evaluation. Do not copy the full local inventory into the public repository or use a file identity as approval to open held-out returns.
+
 ### 2016 completion checkpoint (2026-12-20)
 
 The full calendar year 2016 has been downloaded and normalized to twelve UTC monthly datasets; January 2020 remains the additional development-period pilot. The live preparation command acquired June through December 2016 via bounded single-month invocations and locally normalized the remaining months in batches. March–May were acquired individually and processed by the same preparation command. December 2015 was retrieved and incorporated to reconcile the January UTC boundary without changing normalized data.
@@ -181,6 +189,37 @@ The second bulk run stopped on the October 2021 reversal. Independent read-only 
 
 Five additional observed default weekday sessions in the validation interval lack all 33 expected starts: January 1, April 2, May 31 and December 24, 2021, and April 15, 2022. These dates have not yet been individually reconciled against an authoritative source/venue calendar; do not assume holiday status. Across present months there are 23 unresolved default sessions (18 development, five validation). Source, calendar, quote-feed regimes and execution reconciliation remain outstanding. No strategy performance testing, fitting, ranking or tuning has been performed on validation or final dates.
 
+### Continued multi-year acquisition checkpoint (2026-12-21)
+
+**Acquisition complete:** all 120 target UTC monthly datasets have verified compressed tick and M15 hashes, with zero missing/invalid months and zero unverified adjacent-source manifest references. All 40 newly acquired decoded normalized CSV hashes were independently recalculated and matched. The preparation plan reports no remaining archive to acquire. The January 2016 legacy sidecar limitation described above remains; file-manifest provenance checks are not independent source certification. The three fixed partitions now each have a reproducible local file identity (60/60, 36/36 and 24/24 months). All actual source data, derived monthly files and detailed reports remain private/local.
+
+| UTC year | Verified months | Retained ticks | M15 bars | Default session bar-presence (weekdays) |
+| --- | ---: | ---: | ---: | ---: |
+| 2016 | 12/12 | 27,234,216 | 23,641 | 258/261 |
+| 2017 | 12/12 | 33,495,102 | 23,590 | 257/260 |
+| 2018 | 12/12 | 20,369,148 | 23,746 | 258/261 |
+| 2019 | 12/12 | 36,782,081 | 23,578 | 257/261 |
+| 2020 | 12/12 | 55,632,483 | 23,626 | 257/262 |
+| 2021 | 12/12 | 53,021,479 | 23,562 | 257/261 |
+| 2022 | 12/12 | 53,846,655 | 23,643 | 258/260 |
+| 2023 | 12/12 | 30,624,983 | 20,600 | 141/260 |
+| 2024 | 12/12 | 56,193,804 | 23,713 | 259/262 |
+| 2025 | 12/12 | 71,297,799 | 23,606 | 258/261 |
+| Total | 120/120 | 438,497,750 | 233,305 | 2,460/2,609 |
+
+The full interval has 149 incomplete default weekday sessions: 18 in development, 125 in validation and 6 in final test. Most are concentrated in 2023; bar-presence is not a verified trading calendar or full quote-completeness metric. The final-test file-quality audit identifies January 1, March 29 and December 25, 2024, and January 1, April 18 and December 25, 2025 as incomplete. None is automatically classified as a holiday. No final-test trading results were inspected.
+
+The official September 2022 download subsequently succeeded. Reviewed, unique identical adjacent raw CSV blocks in the October 2022, 2023, 2024 and 2025 archives were identified by the read-only inspector. The previously acquired bytes and acquisition hashes were verified before and after each inspection. The opt-in [cumulative specification](../research/reviewed-2020-2025-repeats.json) preserves exact block positions and hashes; no time shifts or sorting are authorized. Strict workers that had already started without a required entry stopped on reversal, and the preparation resumed with the reviewed entry. Each affected October and November manifest independently records the repair and original physical row counts. The raw archives remain unchanged. The inspector's repeated-block finding is not calendar authority or market-quality certification.
+
+| Source archive | First physical row | Repeated rows | Second block first row |
+| --- | ---: | ---: | ---: |
+| October 2022 | 4,379,277 | 3,671 | 4,382,948 |
+| October 2023 | 2,578,387 | 4,136 | 2,582,523 |
+| October 2024 | 4,487,041 | 7,079 | 4,494,120 |
+| October 2025 | 7,302,416 | 14,005 | 7,316,421 |
+
+**Major validation-data quality blocker:** 2023 contains only 141 of 260 default weekday sessions with all 33 expected starts; the recurring missing intraday hours in February–July are present in the original archives. See [calendar and source-gap review](CALENDAR_REVIEW.md). Do not fill the missing quotes, redefine the session or discard the affected dates to improve results. Independently reconcile the quote source and calendar before formal evaluation, and record any prospective data replacement in the preregistration. The file-inventory hash is not an approval to use the partition for strategy selection. No strategy performance for validation or final-test dates has been opened.
+
 ### Reviewed October 2019 exact repeated block (2026-12-20)
 
 Strict normalization initially stopped with a backwards timestamp in the original October archive; no partial month was published. Direct sequential inspection, with the original acquisition hash verified before and after the read, found one reversal at physical CSV row 3,947,934. Two adjacent blocks each contain 2,736 rows over the same raw timestamp interval on October 27, 19:00–19:59 fixed UTC−05:00. They have identical timestamp and complete-row sets; a separate raw-file read verified exact equality of all 2,736 rows in order. The repair implementation additionally verifies **all original CSV fields in order** at ingestion. This is a duplicate-block anomaly, not a basis for arbitrary timezone reinterpretation, sorting or interpolation. Do not repair any unrelated reversal or changed archive using this specification.
@@ -236,4 +275,4 @@ The diagnostic checks both monthly manifests and file hashes using the coverage 
 - MetaTrader Python integration: `copy_rates_range` returns OHLC, volume and spread; verify UTC and chart history limits. Reference: https://www.mql5.com/en/docs/python_metatrader5/mt5copyratesrange_py
 - MetaTrader chart data may be bid or last prices, not mid: https://www.metatrader5.com/en/terminal/help/charts_analysis/charts
 
-Prefer several years of lawful, timestamped gold bid/ask tick data, and verify terms before use/redistribution. A second independent source helps detect broker-specific artifacts. The primary data has been acquired through the checkpoints above; full ten-year coverage is pending. Redistribution permission and multi-year completeness are not established. Do not publish broker exports or account information in this public repository.
+Prefer several years of lawful, timestamped gold bid/ask tick data, and verify terms before use/redistribution. A second independent source helps detect broker-specific artifacts. The primary data acquisition and file-integrity audit now cover the full intended ten-year interval; independent calendar/source completeness and execution reconciliation remain pending. Redistribution permission and multi-year completeness are not established. Do not publish broker exports or account information in this public repository.
