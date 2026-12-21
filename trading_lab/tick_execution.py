@@ -13,6 +13,7 @@ from typing import Iterable
 
 from trading_lab.baseline import Config
 from trading_lab.ingest import sha256
+from trading_lab.partition_guard import development_only
 from trading_lab.signals import SignalContext, SignalRule, signal
 from trading_lab.venue import VenueSpec, dec, load_venue
 
@@ -350,14 +351,18 @@ def main():
     venue_digest = sha256(venue_path) if venue_path else None
     args['venue'] = load_venue(venue_path) if venue_path else None
     digest = sha256(path)
-    result = simulate_ticks(read_ticks(path), TickConfig(**args))
+    for _ in development_only(read_ticks(path)):
+        pass  # preflight entire file before calculating any performance
+    if sha256(path) != digest:
+        raise ValueError('input modified during preflight')
+    result = simulate_ticks(development_only(read_ticks(path)), TickConfig(**args))
     if sha256(path) != digest:
         raise ValueError('input modified during simulation')
     if venue_path:
         if sha256(venue_path) != venue_digest:
             raise ValueError('venue specification modified during simulation')
         result['venue_spec_sha256'] = venue_digest
-    result.update(data_source=source, data_sha256=digest, code_revision=revision, price_type='bid/ask; midpoint signals')
+    result.update(performance_evaluation_approved=False, research_scope='engineering only', data_source=source, data_sha256=digest, code_revision=revision, price_type='bid/ask; midpoint signals')
     print(json.dumps(result, indent=2, default=str, allow_nan=False))
 
 

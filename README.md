@@ -29,6 +29,7 @@ The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and pr
 - [x] Implement tested bid/ask tick execution, cash-backed quantity mapping, spread stress, slippage and commission.
 - [x] Reconcile a published gold spread-cost example and commission arithmetic using a synthetic execution regression.
 - [x] Add an opt-in synthetic-tested venue approximation for lot/tick grids, minimum stop distance, fixed entry-margin, stop-out, and explicit dated financing.
+- [x] Add demo-only MT5 history exporter source, synthetic-tested offline import and performance-blind readiness report ([workflow](docs/DEMO_EXPORT.md)); terminal build/export pending.
 - [ ] Reconcile actual demo execution and verify venue-specific historical contract constraints, margin/stop-out and financing.
 - [x] Document prospective chronological evaluation partitions and candidate evaluation rules; generate reproducible file identities with a performance-blind partition inventory.
 - [x] Implement synthetic-tested trend, no-trade and seeded randomized signal controls ([details](docs/SIGNAL_CONTROLS.md)).
@@ -40,6 +41,8 @@ See the [prospective evaluation plan](docs/EVALUATION_PLAN.md), [research protoc
 ## Tick execution
 
 A separate streaming tick simulator retains the same transparent benchmark signals while executing on bid/ask quotes. See [execution model and reproducible commands](docs/TICK_EXECUTION.md). No live integration or verified profitability.
+
+Readiness and held-out CLI guards: see [demo export and readiness](docs/DEMO_EXPORT.md). No formal performance runs are released.
 
 ## Current limitations
 
