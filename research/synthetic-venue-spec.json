@@ -1,0 +1,13 @@
+{
+  "source": "Invented unit-test assumptions only; not gold broker specifications or trading recommendations",
+  "units_per_lot": 1,
+  "min_lots": 0.1,
+  "max_lots": 10,
+  "lot_step": 0.1,
+  "tick_size": 0.05,
+  "min_stop_distance": 0,
+  "initial_margin_fraction": 0.1,
+  "stop_out_fraction": 0.5,
+  "rollover_utc": "22:00",
+  "financing": []
+}
