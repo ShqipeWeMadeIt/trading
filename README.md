@@ -28,7 +28,8 @@ The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and pr
 - [ ] Independently reconcile the multi-year dataset, usage terms and calendar, including the systematic 2023 gaps.
 - [x] Implement tested bid/ask tick execution, cash-backed quantity mapping, spread stress, slippage and commission.
 - [x] Reconcile a published gold spread-cost example and commission arithmetic using a synthetic execution regression.
-- [ ] Reconcile actual demo execution and model venue-specific contract constraints, margin/stop-out and financing.
+- [x] Add an opt-in synthetic-tested venue approximation for lot/tick grids, minimum stop distance, fixed entry-margin, stop-out, and explicit dated financing.
+- [ ] Reconcile actual demo execution and verify venue-specific historical contract constraints, margin/stop-out and financing.
 - [x] Document prospective chronological evaluation partitions and candidate evaluation rules; generate reproducible file identities with a performance-blind partition inventory.
 - [x] Implement synthetic-tested trend, no-trade and seeded randomized signal controls ([details](docs/SIGNAL_CONTROLS.md)).
 - [ ] Finalize preregistration after data/execution gates, then compare alternative approaches against benchmarks.
