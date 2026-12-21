@@ -84,6 +84,16 @@ Both preceding and target source-month archives must have acquisition JSON sidec
 
 The original January 2016 pilot predates the downloader sidecar workflow and lacks prior-month input provenance. The auditor now explicitly flags this and blocks independent-review readiness until reconciled; it will not be overwritten by this command. For HistData, the boundary check verifies that the preceding and target source archive names appear in the manifest; it is not raw content validation. A separate re-ingestion including December 2015 was performed on 2026-12-20 using the original January raw archive hash and a newly recorded December acquisition hash. The normalized tick and M15 hashes were exactly reproduced. The original January raw source URL/hash are documented in the pilot checkpoint, but its original download timestamp/sidecar was not captured; do not invent one. The original pilot folder was preserved under ignored data/reconciled/original-xauusd-2016-01; its byte-identical reconciled replacement was promoted only after the preparation batch finished and file integrity was independently rechecked. Calendar review remains outstanding. Existing month integrity is not proof of venue/calendar coverage. Keep the final test period separate from any strategy-performance program. The new timestamp parser avoids repeated strptime parsing, with equivalence checked on 10,000 real January rows and unit tests fixing timestamp semantics.
 
+### Bounded multi-year preparation
+
+For longer intervals, use the same verified single-month normalization in a bounded pipeline:
+
+```powershell
+python -m trading_lab.bulk_prepare --start 2020-02-01 --end 2026-01-01 --workers 4 --confirm-local-research
+```
+
+This acquires at most one official archive at a time, verifies the acquisition sidecar and ZIP structure, waits three seconds after each download, and runs at most four local normalization workers on distinct UTC output folders. The parent owns the preparation lock for the entire operation. Each worker verifies both required source archives, retains the original strict ingestion semantics, publishes only authenticated complete month files atomically, and independently audits them after publication. Already verified months are skipped. The pipeline does not retry or reroute rate limits, unexpected source responses, timestamp errors or other failures; on first observed failure it stops scheduling new work and cancels work not yet running. Already-running workers may finish their own atomic month. Logs are JSON events, not performance reports. Use `--repair-spec` only for documented, hash-bound exact repeats; no automatic sorting or repair. A supplied specification is reread before local task submission and may be extended atomically with independently reviewed entries; existing entries may not be changed or removed during the run. Each queued task receives a snapshot. A task already running without a needed specification still fails and can be resumed. The bulk command checks free capacity before network acquisitions and local task submissions (2 GiB floor) but that is not a storage reservation; review free space for large inputs. A forcibly terminated process can leave a stale lock and unpublished temporary output; inspect both before restarting, never delete verified months or original raw archives. Availability of completed historical periods does not authorize evaluating strategy results on validation or final-test data.
+
 ### 2016 completion checkpoint (2026-12-20)
 
 The full calendar year 2016 has been downloaded and normalized to twelve UTC monthly datasets; January 2020 remains the additional development-period pilot. The live preparation command acquired June through December 2016 via bounded single-month invocations and locally normalized the remaining months in batches. March–May were acquired individually and processed by the same preparation command. December 2015 was retrieved and incorporated to reconcile the January UTC boundary without changing normalized data.
@@ -139,6 +149,37 @@ Eleven missing 2019 source archives were downloaded with bounded single-month in
 | Total | 49/120 target months | 121,901,380 | 96,563 | 1,052/1,066 |
 
 71 target months remain missing, no present files are invalid and no present month lacks adjacent-month manifest provenance. Development coverage is 49/60 months; next missing raw source is February 2020. Fourteen default weekday sessions remain unresolved: thirteen lack all 33 expected starts, and May 27, 2019 lacks sixteen morning starts. See [calendar review](CALENDAR_REVIEW.md). The two repaired manifests record exactly 2,736 removed raw rows from the same hash-bound October source (not two separate source removals). October retains 4,608,451 UTC ticks and November retains 2,970,095 UTC ticks. Original raw files, normalized quote files and diagnostic reports remain local and ignored. No validation/final holdout archive has been downloaded. No strategy performance testing performed; independent source/calendar/venue economics and reviewed remediation remain gating concerns.
+
+### 2020 completion checkpoint (2026-12-21)
+
+The full development period (2016–2020) now has all 60 monthly file-integrity verified datasets. The bulk preparation pipeline introduced above completed February–December 2020; a strict timestamp-order error in October stopped the first bulk run and was independently inspected before resuming with an explicit repair. The original October 2020 ZIP (4,232,835 physical CSV rows) has one backwards timestamp at original CSV row 3,265,870. An adjacent 4,073-row block beginning at row 3,261,797 exactly repeats all original fields in order, over raw timestamps October 25 19:00–19:59 fixed UTC−05:00. The source acquisition hash remained unchanged. [Reviewed specification](../research/reviewed-2020-10-repeat.json) is hash-bound; both October and November manifests record that same source repair, not two distinct removals. No arbitrary sorting or timestamp changes.
+
+The read-only `python -m trading_lab.inspect_repeat --month 2020-10-01` diagnostic checks a verified archive for at most one exact contiguous repeat of up to 100,000 rows. It returns a *candidate* repair specification, not approval; it refuses ambiguity, truncation, nonidentical rows, or multiple reversals. The ingest path still independently verifies the exact copy, timestamps, prices and hashes. The 2020 inspection reproduced the reviewed specification.
+
+| UTC period | File-integrity verified months | Retained ticks | M15 bars | Default session bar-presence (weekdays) |
+| --- | ---: | ---: | ---: | ---: |
+| 2016–2019 | 48/48 | 117,880,547 | 94,555 | 1,030/1,043 |
+| 2020 | 12/12 | 55,632,483 | 23,626 | 257/262 |
+| Development total | 60/60 | 173,513,030 | 118,181 | 1,287/1,305 |
+
+All 60 development months passed compressed-file integrity and adjacent-month manifest provenance checks. Eighteen default weekday sessions remain unresolved. August 12, 2020 lacks four bar starts (13:00–14:00 UTC), and November 30 lacks all 33 expected starts despite rows elsewhere that source date. Direct original CSV counts confirmed zero quotes in the respective missing intervals, with acquisition hashes matching. The [calendar review](CALENDAR_REVIEW.md) keeps those gaps distinct from corroborated holiday candidates. The development data remain unapproved for performance testing, pending independent source/calendar/venue reconciliation and preregistration.
+
+### Multi-year acquisition checkpoint (2026-12-21)
+
+The bulk pipeline acquired and normalized a continuous interval from February 2020 through August 2022, for 31 new UTC monthly datasets. In addition to completing the entire development period, it acquired the first 20 of 36 validation months. No final-test archive or held-out trading result was opened. The full audit verified compressed tick/bar hashes for all 80 present months; each of the 31 new decoded CSV hashes was independently recomputed and matched. No present month was invalid or lacked adjacent source-month manifest provenance. All raw quotes, normalized files, and reports are local only.
+
+| UTC period | File-integrity verified months | Retained ticks | M15 bars | Default session bar-presence (weekdays) |
+| --- | ---: | ---: | ---: | ---: |
+| 2016–2020 development | 60/60 | 173,513,030 | 118,181 | 1,287/1,305 |
+| 2021 | 12/12 | 53,021,479 | 23,562 | 257/261 |
+| 2022 Jan–Aug | 8/12 | 37,282,693 | 15,768 | 172/173 |
+| Total | 80/120 | 263,817,202 | 157,511 | 1,716/1,739 |
+
+40 target months remain missing (September 2022–December 2025). The September 2022 official-download response was not a valid ZIP; the cause is unknown, and the downloader discarded the unpublished temporary response. It stopped without retrying, rerouting or publishing a false archive. Already-running workers completed valid months; a separate invocation normalized the remaining acquired April–August 2022 archives without any new source download. The final CLI completion-event serialization initially failed after publication; it was corrected and the local-only resume verified 5/5 months and emitted the completion event, with a CLI regression test. The next missing archive is September 2022. Resume only once the official response is available; preserve failure logs. The new `--normalize-only` option refuses any requested interval lacking required source archives before contacting the provider.
+
+The second bulk run stopped on the October 2021 reversal. Independent read-only inspection found one precisely identical adjacent block of 4,758 original CSV rows, with first physical row 4,142,335 and repeat beginning row 4,147,093, raw October 31 19:00–19:59 fixed UTC−05:00. The source acquisition hash remained unchanged. [Cumulative reviewed specification](../research/reviewed-2020-2025-repeats.json) contains the two explicitly verified 2020 and 2021 repeat entries; no automatic timezone adjustment or sorting. Both affected 2021 manifests record the same repeated source block, with the original physical counts and hash preserved. This choice needs independent review before performance evaluation.
+
+Five additional observed default weekday sessions in the validation interval lack all 33 expected starts: January 1, April 2, May 31 and December 24, 2021, and April 15, 2022. These dates have not yet been individually reconciled against an authoritative source/venue calendar; do not assume holiday status. Across present months there are 23 unresolved default sessions (18 development, five validation). Source, calendar, quote-feed regimes and execution reconciliation remain outstanding. No strategy performance testing, fitting, ranking or tuning has been performed on validation or final dates.
 
 ### Reviewed October 2019 exact repeated block (2026-12-20)
 

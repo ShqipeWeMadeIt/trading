@@ -120,6 +120,23 @@ def write_record(path: Path, record: dict):
         draft.rename(target)
 
 
+def normalize_month(raw: Path, normalized: Path, month: date, *, gzip_level: int = 3,
+                    repairs=None) -> dict:
+    """Normalize one unique output using verified inputs; caller owns preparation lock."""
+    repairs = repairs or {}
+    inputs = dict(verify_archive(raw, source) for source in (previous_month(month), month))
+    out = normalized / f'xauusd-{month:%Y-%m}'
+    result = ingest(list(inputs), out, source_format='histdata-tick', source=SOURCE,
+                    rights_note=RIGHTS, start=month, end=month_after(month),
+                    expected_sha256=inputs, gzip_level=gzip_level,
+                    repeat_repairs={path: repairs[path.name] for path in inputs if path.name in repairs})
+    checked = audit(normalized, month, month_after(month))
+    if not checked['all_month_files_verified']:
+        raise ValueError(f'{out.name}: post-ingestion audit failed')
+    return {'month': month.isoformat()[:7], 'ticks': result['tick_count'],
+            'bars': result['bar_count'], 'gzip_compression_level': gzip_level}
+
+
 def prepare(raw: Path, normalized: Path, start: date, end: date, *,
             download_next: bool = False, normalize_ready: int = 0,
             confirm_local_research: bool = False, gzip_level: int = 3,
@@ -161,17 +178,7 @@ def prepare(raw: Path, normalized: Path, start: date, end: date, *,
         report = plan(raw, normalized, start, end)
         ready = {m['month'] for m in report['months'] if m['status'] == 'ready_to_verify'}
         for month in [m for m in requested if m.isoformat()[:7] in ready][:normalize_ready]:
-            inputs = dict(verify_archive(raw, source) for source in (previous_month(month), month))
-            out = normalized / f'xauusd-{month:%Y-%m}'
-            result = ingest(list(inputs), out, source_format='histdata-tick', source=SOURCE,
-                            rights_note=RIGHTS, start=month, end=month_after(month),
-                            expected_sha256=inputs, gzip_level=gzip_level,
-                            repeat_repairs={path: repairs[path.name] for path in inputs if path.name in repairs})
-            checked = audit(normalized, month, month_after(month))
-            if not checked['all_month_files_verified']:
-                raise ValueError(f'{out.name}: post-ingestion audit failed')
-            prepared.append({'month': month.isoformat()[:7], 'ticks': result['tick_count'],
-                             'bars': result['bar_count'], 'gzip_compression_level': gzip_level})
+            prepared.append(normalize_month(raw, normalized, month, gzip_level=gzip_level, repairs=repairs))
         return plan(raw, normalized, start, end) | {'downloaded_source_month': downloaded,
                                                     'prepared_months': prepared}
 
