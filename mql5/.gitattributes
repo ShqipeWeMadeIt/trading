@@ -1,0 +1,2 @@
+# Freeze byte identity of the embedded UTF-8/ASCII synthetic input.
+synthetic.csv text eol=lf
