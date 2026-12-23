@@ -13,6 +13,8 @@ The fixture contains invented prices used only to exercise the simulation. Its o
 
 ## Historical data
 
+The [optional Windows MT5 demo reader and smoke test](docs/MT5_READONLY.md) inspect current contract terms and bounded quote history for execution reconciliation. The offline simulator uses its existing inputs.
+
 The local-only ingestion pipeline normalizes bid/ask tick archives to UTC and produces midpoint bars and a provenance/coverage manifest. See the [acquisition instructions and sample validation](docs/DATA.md). No market data files are committed.
 
 ## Track
@@ -44,3 +46,7 @@ A separate streaming tick simulator retains the same transparent benchmark signa
 ## Current limitations
 
 The original OHLC simulator is deliberately simplified: 15-minute midpoint OHLC, fixed cost estimates, no tick-level execution, no leverage/margin modeling, no overnight financing, one trade per complete UTC window. Incomplete sessions are excluded retrospectively; this may bias a historical sample. Entirely absent dates are not counted. Drawdown uses sampled equity and is not true tick-level drawdown. Intrabar exit time is recorded as the bar open timestamp, not an exact execution time. Parameters are illustrative, not recommendations. The separate tick benchmark improves execution fidelity but lacks venue-specific margin, financing and execution reconciliation. No real-world profitability has been established.
+
+See the [Strategy Tester v0.1 synthetic replay](docs/TESTER_EA.md) for compilation, execution and trace comparison.
+
+The [first development benchmark draft](docs/DEVELOPMENT_PREREGISTRATION.md) records the remaining data and execution gates, fixed fold protocol and conditional run commands.

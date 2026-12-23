@@ -55,6 +55,13 @@ class CompareSourceTests(unittest.TestCase):
         self.assertEqual(r['months'][0]['status'], 'not_independent')
         self.assertIn('decoded', r['months'][0]['reason'])
 
+    def test_legacy_mt5_reference_without_clock_metadata_rejected(self):
+        self.dataset(self.primary, 'synthetic A', '2020-01-02T07:00:00Z,99,101\n')
+        self.dataset(self.reference, 'MT5 demo terminal', '2020-01-02T07:00:00Z,100,101\n')
+        result = compare(self.primary, self.reference, self.start, self.end)
+        self.assertEqual(result['compared_months'], 0)
+        self.assertIn('alignment', result['months'][0]['reason'])
+
     def test_same_root_rejected(self):
         with self.assertRaises(ValueError):
             compare(self.primary,self.primary,self.start,self.end)
