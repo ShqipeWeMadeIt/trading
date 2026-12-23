@@ -44,10 +44,25 @@ python -m trading_lab.development_benchmark inventory --root "$root" --out repor
 
 Expected stdout is the output path. A complete inventory JSON has partition=development, requested_months=60, verified_months=60, no missing/invalid/boundary-unverified months and a non-null 64-hex complete_partition_file_identity_sha256. The current empty checkout returns verified_months=0 and a null identity. Detailed reports stay local.
 
-**Only after gate clearance and owner authorization**, supply a separately reviewed, private UTF-8 JSON freeze file at local/development-freeze.json with fields `authorization` (literal `development-benchmark-v1`), `revision` (full reviewed clean commit), `development_sha256` and `calendar_sha256` (actual verified SHA-256s). Archive it with the signed-off evidence, full calendar, ordered month inventory, rights and execution assumptions. The token records the operator's decision; it does not establish it. Use an input workspace containing only the permitted 60 months; pass the development-only calendar slice. From the clean pinned checkout:
+**Only after gate clearance and owner authorization**, supply a separately reviewed, private UTF-8 JSON freeze file at local/development-freeze.json with fields `authorization` (literal `development-benchmark-v1`), `revision` (full reviewed clean commit), `development_sha256` and `calendar_sha256` (actual verified SHA-256s), plus the mandatory `readiness_sha256` object described below. Archive it with the signed-off evidence, full calendar, ordered month inventory, rights and execution assumptions. The token records the operator's decision; it does not establish it. Use an input workspace containing only the permitted 60 months; pass the development-only calendar slice. From the clean pinned checkout:
 
 ```powershell
 python -m trading_lab.development_benchmark run --root "$root" --calendar local/development-calendar.csv --freeze local/development-freeze.json --out reports/development-benchmark-v1.json
 ```
 
 Expected stdout is the new report path. Expected JSON includes revision, development_inventory, calendar_sha256, bootstrap_lower_net, checks, development_screen_passed, validation_authorized=false, and folds.base and folds.stress, each with years 2018, 2019 and 2020. Values of trading metrics are deliberately unspecified. The runner rejects a missing or mismatched full-partition identity before simulation and checks input identity again after both scenarios. Preserve invocation, stderr, timestamps and any failed run locally. No historical run was executed during preparation.
+
+
+### Private readiness records
+
+Keep the freeze and all six readiness files together under ignored `local/`. The freeze's `readiness_sha256` maps exactly `coverage`, `source` and `costs` to the SHA-256 of each corresponding UTF-8 JSON file, including its formatting. Each JSON record contains its `gate` name, `status` equal to `approved`, and `context` containing the exact four freeze fields `authorization`, `revision`, `development_sha256` and `calendar_sha256`. Each `support_sha256` must match a nonempty sibling file named after the gate with extension `.evidence`. That file can be a private bundle of the supporting documents. Approval is a human review decision. A matching digest establishes which bytes were reviewed.
+
+- In `coverage.json`, supply `exceptions` keyed by ISO date. Include every date in the inventory's `incomplete_observed_sessions` and every closed or partial date in the reviewed calendar. Each entry requires the matching `calendar_status`, exact ordered `missing_starts_utc` list (empty when appropriate), `status` equal to `accepted` and a nonempty `rationale`. Retain independent calendar sources, partial-session hours and discrepancy decisions in the support bundle. Acceptance documents use of the preregistered model on those observations.
+- In `source.json`, require `independent_bid_ask_reconciled: true` and a `reference_provenance` object with the independent feed's `source`, its actual provider, `clock_alignment_status: "verified"` and `cross_source_alignment_allowed: true`. Preserve source identities, permission, dated clock checks and the bid/ask comparison in the bundle. The current MT5 reader's history is ineligible.
+- In `costs.json`, the `execution` member must match the exact JSON structure and numeric representations from the following performance-blind command. Compare it to dated venue evidence and record the disposition of every approximation before approving. The output alone is insufficient supporting research.
+
+```powershell
+python -c "import json; from trading_lab.development_benchmark import execution_assumptions; print(json.dumps(execution_assumptions(), indent=2))"
+```
+
+The runner checks the pins and supporting bytes before the first simulation and again before it returns results. The private report records the three review digests. A legacy four-field freeze is insufficient. Manual review still establishes independence, source rights, calendar authority and economic validity.

@@ -62,6 +62,10 @@ class DemoReaderTests(TestCase):
             self.assertEqual(first, reader.history("fixture", "ticks", self.start, self.now))
             rows, meta = first
             self.assertEqual(rows, [tick, tick])
+            self.assertEqual(meta["provider"], "mt5")
+            self.assertEqual(meta["clock_alignment_status"], "unverified")
+            self.assertIs(meta["cross_source_alignment_allowed"], False)
+            self.assertEqual(meta["epoch_adjustment_ms"], 0)
             self.assertEqual(meta["count"], 2)
             self.assertEqual(len(meta["normalized_sha256"]), 64)
             for bad in (dict(tick, ask=7), dict(tick, time_msc=1), dict(tick, bid=float("nan"))):

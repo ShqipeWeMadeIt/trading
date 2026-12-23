@@ -156,7 +156,9 @@ class _Reader:
         if not rows:
             raise ReaderError("No observations in requested interval")
         digest = sha256(json.dumps(rows, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
-        return rows, dict(source="MT5 demo terminal", package=VERSION, symbol=symbol, kind=kind,
+        return rows, dict(source="MT5 demo terminal", provider="mt5",
+                          clock_alignment_status="unverified", cross_source_alignment_allowed=False,
+                          package=VERSION, symbol=symbol, kind=kind,
                           price_type="bid/ask" if kind == "ticks" else "terminal chart OHLC",
                           start_utc=start.isoformat(), end_exclusive_utc=end.isoformat(),
                           retrieved_utc=self.clock().isoformat(), epoch_adjustment_ms=0,

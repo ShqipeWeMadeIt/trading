@@ -8,6 +8,7 @@ from datetime import date
 from pathlib import Path
 from statistics import median
 
+from trading_lab.readiness import require_alignable_source
 from trading_lab.baseline import read_csv
 from trading_lab.coverage import audit, months
 from trading_lab.ingest import sha256, tick_csv_sha256
@@ -43,6 +44,8 @@ def compare(primary: Path, reference: Path, start: date, end: date, *, flag_bps:
         pa, pb = (root / f'xauusd-{label}' for root in (primary, reference))
         try:
             manifests = [json.loads((folder / 'manifest.json').read_text(encoding='utf-8')) for folder in (pa, pb)]
+            for manifest in manifests:
+                require_alignable_source(manifest)
             raw_hashes = [{item['sha256'] for item in m['inputs']} for m in manifests]
             if (a['source'].strip().casefold() == b['source'].strip().casefold()
                     or raw_hashes[0] & raw_hashes[1] or a['tick_sha256'] == b['tick_sha256']):

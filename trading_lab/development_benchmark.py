@@ -1,6 +1,6 @@
 """Performance-blind development inventory and fixed, development-only benchmark."""
 import argparse
-from dataclasses import replace
+from dataclasses import asdict, replace
 from datetime import UTC, date, datetime
 import json
 
@@ -11,6 +11,7 @@ import subprocess
 from trading_lab.coverage import audit, load_calendar, months, month_after, weekdays
 from trading_lab.ingest import sha256
 from trading_lab.partition_inventory import summarize
+from trading_lab.readiness import validate_reviews
 from trading_lab.tick_execution import TickConfig, read_ticks, simulate_ticks
 
 START, END = date(2016, 1, 1), date(2021, 1, 1)
@@ -18,6 +19,14 @@ FOLDS = (2018, 2019, 2020)
 BASE = TickConfig(initial_cash=10000, lots=.01, units_per_lot=100, stop_distance=2,
                   target_distance=3, spread_multiplier=1, slippage=.10, commission_per_lot_side=5)
 STRESS = replace(BASE, spread_multiplier=1.5, slippage=.20, commission_per_lot_side=10)
+
+
+def execution_assumptions():
+    configs = {name: json.loads(json.dumps(asdict(config), default=str))
+               for name, config in (("base", BASE), ("stress", STRESS))}
+    return {"model": "cash_backed", "price_type": "bid/ask; midpoint signals",
+            "additional_latency_ms": 0, "partial_fills": False, "financing_charge": 0,
+            "scenarios": configs}
 
 
 def identity(root):
@@ -60,7 +69,7 @@ def lower_bound(series):
     return sorted(totals)[499]
 
 
-def run(root, calendar, approval):
+def run(root, calendar, approval, evidence_dir):
     # A reviewed, private freeze supplies expected identities independently of this invocation.
     if approval.get("authorization") != "development-benchmark-v1":
         raise ValueError("Missing reviewed development authorization")
@@ -74,7 +83,9 @@ def run(root, calendar, approval):
         raise ValueError("Development identity absent or different from freeze")
     if sha256(calendar) != approval["calendar_sha256"]:
         raise ValueError("Reviewed calendar digest mismatch")
-    load_calendar(calendar, START, END)
+    classifications = load_calendar(calendar, START, END)
+    scenarios = execution_assumptions()
+    pins = validate_reviews(evidence_dir, approval, inv, classifications, scenarios)
     results = {}
     for name, config in (("base", BASE), ("stress", STRESS)):
         folds = []
@@ -89,6 +100,7 @@ def run(root, calendar, approval):
         results[name] = folds
     if identity(root)["complete_partition_file_identity_sha256"] != digest or sha256(calendar) != approval["calendar_sha256"]:
         raise ValueError("Inputs changed during the experiment")
+    validate_reviews(evidence_dir, approval, inv, classifications, scenarios)
     base, stress = results["base"], results["stress"]
     lower = lower_bound([list(f["daily_closed_net"].values()) for f in base])
     checks = {
@@ -100,7 +112,7 @@ def run(root, calendar, approval):
         "positive_lower_bound": lower > 0,
     }
     return dict(experiment="development-benchmark-v1", source="HistData normalized UTC bid/ask",
-                revision=revision, development_inventory=inv, calendar_sha256=approval["calendar_sha256"],
+                revision=revision, readiness_sha256=pins, development_inventory=inv, calendar_sha256=approval["calendar_sha256"],
                 bootstrap_lower_net=lower, checks=checks, development_screen_passed=all(checks.values()),
                 validation_authorized=False, folds=results)
 
@@ -120,7 +132,8 @@ def main():
     else:
         if not args.calendar or not args.freeze:
             parser.error("Reviewed --calendar and --freeze are required")
-        result = run(args.root, args.calendar, json.loads(args.freeze.read_text(encoding="utf-8-sig")))
+        result = run(args.root, args.calendar, json.loads(args.freeze.read_text(encoding="utf-8-sig")),
+                     args.freeze.parent)
     encoded = json.dumps(result, indent=2, allow_nan=False, default=str)
     with args.out.open("x", encoding="utf-8") as file:
         file.write(encoded + "\n")
